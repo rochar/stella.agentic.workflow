@@ -1,6 +1,6 @@
 ---
 name: docs-plan
-description: Create, refine, and manage the lifecycle of a plan record in the agentic docs/plans/ folder - draft a PLAN-YYYYMMDD-slug.md from a spec or a request, ground its steps in the code, tick steps as work completes, and move it through proposed, in-progress, done, or abandoned. Use whenever the user asks to write, update, start, finish, or abandon a plan, to plan how to implement a spec, feature, bug fix, or migration, or to record progress on one - even if they do not say "plan". Not for requirements (specs) or for doing the implementation.
+description: Create, refine, and manage the lifecycle of a plan record in the agentic docs/plans/ folder - draft a PLAN-YYYYMMDD-slug.md from a spec or a request, ground its steps in the code, tick steps as work completes, and move it through proposed, in-progress, done, or abandoned. Use whenever the user asks to write, update, start, finish, or abandon a plan, to plan how to implement a spec, feature, bug fix, or migration (plan mode included), or to record progress on one - even if they do not say "plan". Not for requirements (specs) or for doing the implementation.
 argument-hint: "[SPEC-YYYYMMDD-slug | PLAN-YYYYMMDD-slug] [request]"
 ---
 
@@ -23,6 +23,16 @@ not implement the plan. It only makes the record right.
 3. Pick the mode: **Create**, **Refine** (change content, including ticking steps), or
    **Transition** (change status). A request can combine them ("tick step 3 of PLAN-… and
    mark it done").
+
+## In plan mode
+
+Plan mode lets you write only Claude Code's own plan file, so the record cannot be created
+yet. Do Create steps 1–4 (they only read; a missing spec is offered once out of plan mode),
+and write the plan file in the shape of
+`docs/plans/plan.template.md` — `## Approach`, `## Steps` with `- Files:` and `- Verify:`,
+`## Verification` — naming the spec it covers, so it carries over unchanged. Once the plan is
+approved, the first action, before any code, is Create steps 5–8 with that content (or
+Refine, when a live plan already covers the work); then tick steps as their `Verify:` holds.
 
 ## Create
 
@@ -72,9 +82,11 @@ not implement the plan. It only makes the record right.
      (implementation questions only): keep them only with real content, else delete them.
    - No `<...>` placeholder text may remain.
 7. **Keep the split rule.** Requirements or acceptance criteria the spec lacks stay out of
-   the plan — report them as belonging in the spec (`docs-spec`). A decision that should
-   outlive the plan (a convention, dependency, or architectural choice) needs its own ADR:
-   report it, and add it to `adrs:` only once it is accepted.
+   the plan — report them as belonging in the spec (`docs-spec`). Only a decision that future
+   work across the project must follow (an architectural or structural choice, or a
+   convention) needs its own ADR: report it, and add it to `adrs:` only once it is accepted.
+   A choice local to this work, including most new dependencies, stays in `## Approach` —
+   never require or invent an ADR for it.
 8. **Index it**: add `- <id> — proposed — <summary>` to `## Index` in id order, at most 120
    characters (shorten the summary if needed), replacing `_No plans yet._` if present.
 

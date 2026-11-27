@@ -1,11 +1,12 @@
 # Architectural Decision Records (ADRs)
 
-Records of architectural and design decisions: technology choices, conventions adopted,
-trade-offs accepted, and approaches rejected (with reasons). Anything important for new and
-existing features belongs here.
+Records of architectural and structural decisions that future work across the project must
+follow: technology choices, conventions adopted, structural patterns, trade-offs accepted, and
+approaches rejected (with reasons).
 
-**When to add one:** whenever an architectural or design decision is made — at decision time,
-not retroactively.
+**When to add one:** when such a decision is made — at decision time, not retroactively. A
+design choice that shapes only one feature or change is not an ADR: it belongs in that plan's
+`## Approach`, with the alternatives rejected. Most plans need no new ADR.
 
 **Naming:** each ADR is one file `ADR-YYYYMMDD-slug.md` — its creation date (equal to its
 `date:`, never changed afterwards) and a kebab-case noun-phrase slug, at most 4 words (e.g.

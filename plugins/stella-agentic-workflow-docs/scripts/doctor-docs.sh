@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Diagnoses how far a repository's docs/ tree is from the conventions of the
-# plugin's templates/docs/ scaffold — the structural half of the docs-doctor
+# plugin's templates/docs/ scaffold (and whether CLAUDE.md carries the plugin's
+# managed block, templates/claude-md-block.md) — the structural half of the docs-doctor
 # skill. Everything it checks is derived from templates/docs/ (scaffold files,
 # record prefixes, front-matter keys and vocabularies, sections, index-line
 # formats), so a template change is picked up here automatically.
@@ -8,7 +9,8 @@
 # Usage: doctor-docs.sh [--fix] [target-dir]
 #   --fix  also repair scaffold findings in place: create missing scaffold
 #          files, restore drifted *.template.md, refresh folder README prose
-#          while keeping their index lines, remove obsolete *.template.md.
+#          while keeping their index lines, remove obsolete *.template.md,
+#          add or refresh the managed block in CLAUDE.md.
 #          Records are never touched; they need judgment (the skill's job).
 #
 # Output: one finding per line, `[category] CODE path — message`, where
@@ -23,13 +25,16 @@ TEMPLATES_DIR="${SCRIPT_DIR}/../templates/docs"
 
 # shellcheck source=lib/template-files.sh
 . "${SCRIPT_DIR}/lib/template-files.sh"
+# shellcheck source=lib/claude-md-block.sh
+. "${SCRIPT_DIR}/lib/claude-md-block.sh"
+CLAUDE_MD_TEMPLATE="${SCRIPT_DIR}/../templates/claude-md-block.md"
 
 FIX=0
 TARGET_DIR=""
 for arg in "$@"; do
   case "${arg}" in
     --fix) FIX=1 ;;
-    -h|--help) sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "error: unknown option: ${arg}" >&2; exit 2 ;;
     *) TARGET_DIR="${arg}" ;;
   esac
@@ -39,6 +44,11 @@ DOCS_DIR="${TARGET_DIR}/docs"
 
 if [ ! -d "${TEMPLATES_DIR}" ]; then
   echo "error: templates directory not found: ${TEMPLATES_DIR}" >&2
+  exit 2
+fi
+# Without it every block would read as outdated and --fix would empty it.
+if [ ! -f "${CLAUDE_MD_TEMPLATE}" ]; then
+  echo "error: CLAUDE.md block template not found: ${CLAUDE_MD_TEMPLATE}" >&2
   exit 2
 fi
 
@@ -207,6 +217,29 @@ if [ -d "${DOCS_DIR}" ]; then
     fi
   done < <(find "${DOCS_DIR}" -maxdepth 2 -type f -name '*.template.md' | sort)
 fi
+
+# --- 1b. The managed block in CLAUDE.md -----------------------------------
+# The only pointer to docs/ that sessions without the plugin get (see
+# lib/claude-md-block.sh). Plugin-owned: --fix adds it, or replaces it wholesale.
+claude_md="$(claude_md_file "${TARGET_DIR}")"
+claude_md_rel="$(rel_path "${claude_md}")"
+case "$(claude_md_state "${claude_md}" "${CLAUDE_MD_TEMPLATE}")" in
+  current) : ;;
+  absent|missing)
+    if [ "${FIX}" -eq 1 ] && claude_md_write "${claude_md}" "${CLAUDE_MD_TEMPLATE}"; then
+      fixed CLAUDE_MD_MISSING "${claude_md_rel}" "added the stella-agentic-workflow-docs block"
+    else
+      report scaffold CLAUDE_MD_MISSING "${claude_md_rel}" "no stella-agentic-workflow-docs block (it points sessions without the plugin at docs/); run docs-init, or this script with --fix"
+    fi ;;
+  outdated)
+    if [ "${FIX}" -eq 1 ] && claude_md_write "${claude_md}" "${CLAUDE_MD_TEMPLATE}"; then
+      fixed CLAUDE_MD_DRIFT "${claude_md_rel}" "stella-agentic-workflow-docs block refreshed from the plugin template"
+    else
+      report scaffold CLAUDE_MD_DRIFT "${claude_md_rel}" "stella-agentic-workflow-docs block differs from the plugin template"
+    fi ;;
+  *)
+    report scaffold CLAUDE_MD_MERGE "${claude_md_rel}" "stella-agentic-workflow-docs markers are unpaired, repeated, or out of order; fix them by hand" ;;
+esac
 
 # --- 2. Records and indexes --------------------------------------------------
 # Checks one record against its folder's template in a single awk pass (the

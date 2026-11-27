@@ -34,7 +34,11 @@ committed to the repository, owned by the team, and the same in every repo.
    /stella-agentic-workflow-docs:docs-init
    ```
 
-4. **Commit** `.claude/settings.json` and the new `docs/` folder.
+   This creates `docs/` and adds a short managed block to `CLAUDE.md`. The block reaches
+   sessions where the plugin is not installed: it points them at `docs/` and has them ask
+   the user to install it.
+
+4. **Commit** `.claude/settings.json`, `CLAUDE.md`, and the new `docs/` folder.
 
 Steps 2–4 are done once per repository; every collaborator still runs step 1 on their own
 machine.
@@ -69,6 +73,27 @@ remove the plugin. Each folder's `README.md` indexes its records and explains th
 | `/stella-agentic-workflow-docs:docs-plan` | To write a plan (how to build it), tick its steps as work completes, or mark it in progress, done, or abandoned. |
 
 `docs-doctor`, `docs-gc`, `docs-spec`, and `docs-plan` never commit — review the diff like any other change.
+
+Plan mode works too: once you approve a plan, the agent is told to save it in `docs/plans/`
+before writing code.
+
+## Check docs in CI
+
+Fail pull requests whose `docs/` (or `CLAUDE.md` block) drifts from the conventions — add a
+step to any GitHub Actions job that checks out the repository:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: rochar/stella.agentic.workflow/actions/docs-doctor@<commit-sha>
+```
+
+Pin the commit your team's plugin version comes from, and move the pin when you update the
+plugin and run `docs-doctor`. The action checks against its own copy of the templates, so
+tracking `@main` would fail unrelated pull requests whenever a plugin update changes them.
+
+Elsewhere, clone this repository and run
+`bash plugins/stella-agentic-workflow-docs/scripts/doctor-docs.sh <your-repo>`; it exits
+non-zero on findings.
 
 ## Why not just built-in memory or `CLAUDE.md`?
 

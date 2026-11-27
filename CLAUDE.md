@@ -28,6 +28,8 @@ Stop and ask only when you can't continue without me, or before anything destruc
     `templates/docs/` scaffold, and the `docs-init`, `docs-doctor`, `docs-gc`, `docs-spec`,
     `docs-plan` skills.
 - `docs/` — this repo's own instance of that structure.
+- `actions/<name>/action.yml` — GitHub Actions for consuming repos' CI (e.g. `docs-doctor`
+  runs `doctor-docs.sh`); this repo's own CI uses them too.
 - `<plugin-name>.md` (root) — one visual map per plugin: Mermaid diagrams of its artifacts,
   session/context flow, and the files it manages; linked from the README's Plugins table.
 
@@ -43,9 +45,27 @@ Stop and ask only when you can't continue without me, or before anything destruc
   ships its map, a row in the README's Plugins table, and its `marketplace.json` entry.
 - `context/docs-structure.md` is injected into every session of every consuming repo: keep it a
   thin pointer. Record conventions belong in the folder `README.md`s.
+- `templates/claude-md-block.md` is the managed block in every consuming repo's `CLAUDE.md`,
+  also loaded in every session: keep it as short. This repo's `CLAUDE.md` carries it too
+  (`doctor-docs.sh` checks it).
 
 ## Tests
 
 `bash scripts/checks.sh` runs every check (JSON validity, shellcheck, bootstrap idempotency,
 hook behaviour, doctor, scaffold diff, context word budget, plugin visual maps). CI runs it on pushes to `main` and
 on pull requests.
+
+<!-- stella-agentic-workflow-docs:begin -->
+<!-- Managed by the stella-agentic-workflow-docs plugin (docs-init adds it, docs-doctor refreshes it); edits inside this block are overwritten. -->
+## Agentic docs
+
+Decisions, specs, plans, memories, and learnings live in `docs/`: start from `docs/README.md`,
+and read a folder's `README.md` before writing a record there.
+
+- If the `docs-*` skills are not available, the `stella-agentic-workflow-docs` plugin is not
+  installed for this checkout: follow the folder READMEs by hand, and tell the user to run
+  `claude plugin marketplace add rochar/stella.agentic.workflow`, then
+  `claude plugin install stella-agentic-workflow-docs@stella-agentic --scope project`.
+- In plan mode, write the plan in the shape of `docs/plans/plan.template.md`; once it is
+  approved, save it in `docs/plans/` with its index line before changing any code.
+<!-- stella-agentic-workflow-docs:end -->

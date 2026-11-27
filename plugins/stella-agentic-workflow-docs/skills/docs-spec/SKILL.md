@@ -56,7 +56,7 @@ never approves a spec on its own. It only makes the record right.
    - No `<...>` placeholder text may remain.
 5. **Keep the split rule.** Design, root cause, architecture, and implementation steps stay
    out of the spec — report them as belonging in a plan (`docs-plan`), or an ADR for a
-   decision that outlives the work.
+   decision that future work across the project must follow.
 6. **Index it**: add `- <id> — draft — <summary>` to `## Index` in id order, at most 120
    characters (shorten the summary if needed), replacing `_No specs yet._` if present.
 

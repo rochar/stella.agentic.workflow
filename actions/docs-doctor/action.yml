@@ -1,0 +1,18 @@
+name: stella-agentic docs doctor
+description: >-
+  Fails when a repository's docs/ tree (or its CLAUDE.md block) does not follow the
+  stella-agentic-workflow-docs conventions. Runs the plugin's doctor-docs.sh in check mode,
+  from the same ref as this action, so no install or copy of the script is needed.
+inputs:
+  path:
+    description: Repository root to check (the directory holding docs/ and CLAUDE.md).
+    required: false
+    default: .
+runs:
+  using: composite
+  steps:
+    - name: Check docs/ conventions
+      shell: bash
+      env:
+        DOCS_PATH: ${{ inputs.path }}
+      run: bash "${GITHUB_ACTION_PATH}/../../plugins/stella-agentic-workflow-docs/scripts/doctor-docs.sh" "${DOCS_PATH}"
