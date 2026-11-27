@@ -19,8 +19,9 @@ the same id. The whole stem is the id. A plan names the spec it implements in it
 (`ADR-YYYYMMDD-slug`, comma-separated) — each `none` when there are none.
 
 **Split rule:** a plan holds the how — approach, steps, risks, verification. Requirements and
-acceptance criteria belong in the spec; a decision that outlives the plan belongs in a new ADR,
-added to `adrs:` once accepted. Steps are checkboxes, each naming its files and how it is
+acceptance criteria belong in the spec; a decision that future work across the project must
+follow belongs in a new ADR, added to `adrs:` once accepted, while a choice local to this plan
+stays in its approach. Steps are checkboxes, each naming its files and how it is
 verified, ticked as they are completed; a `done` plan has none left unticked. Long plans group
 them into phases, each ending in a checkpoint.
 

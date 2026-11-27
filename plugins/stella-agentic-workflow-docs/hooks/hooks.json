@@ -1,5 +1,5 @@
 {
-  "description": "Injects the agentic docs/ structure conventions into every session at startup, and nudges knowledge capture once per session.",
+  "description": "Injects the agentic docs/ structure conventions into every session at startup, has an approved plan-mode plan saved to docs/plans/, and nudges knowledge capture once per session.",
   "hooks": {
     "SessionStart": [
       {
@@ -7,6 +7,17 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks-handlers/session-start.sh\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "ExitPlanMode",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks-handlers/exit-plan-mode.sh\""
           }
         ]
       }

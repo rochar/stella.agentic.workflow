@@ -16,7 +16,7 @@ organisation): [stella-agentic-workflow-docs.md](../../stella-agentic-workflow-d
    ```
    docs/
    ├── README.md          # entry point, links to the indexes below
-   ├── adrs/              # architectural & design decision records
+   ├── adrs/              # architectural & structural decision records
    ├── specs/             # specifications: what to build and why
    ├── plans/             # plans: how to build it
    ├── memories/          # durable facts agents learned about the repository
@@ -30,22 +30,43 @@ organisation): [stella-agentic-workflow-docs.md](../../stella-agentic-workflow-d
    the hook says so and points at the bootstrap skill (or, when only some of it is present —
    typically a bootstrap from an older plugin version — at the `docs-doctor` skill).
 
-3. **Nudges capture once per session** — a `Stop` hook
+3. **Keeps plan-mode plans** — plan mode lets the agent write only Claude Code's own plan
+   file, so a `PostToolUse` hook on `ExitPlanMode`
+   ([hooks-handlers/exit-plan-mode.sh](hooks-handlers/exit-plan-mode.sh)) fires once the user
+   approves a plan and tells the agent to save it as a `docs/plans/` record with the
+   `docs-plan` skill before changing any code. The skill's "In plan mode" section has the
+   plan file drafted in `plan.template.md`'s shape so it carries over unchanged. Silent where
+   `docs/` is not bootstrapped; costs nothing in sessions that never plan.
+
+4. **Nudges capture once per session** — a `Stop` hook
    ([hooks-handlers/stop.sh](hooks-handlers/stop.sh)) asks the agent to record anything durable
    the session produced (decision, spec, plan, memory, or learning) and update the folder index.
    Claude Code fires `Stop` at the end of every assistant turn, so the hook keeps a per-session
    marker (keyed on the payload's `session_id`) and nudges only the session's first stop. It
    only fires when the `docs/` structure is fully bootstrapped, tells the agent explicitly to
    finish without inventing records when nothing qualifies, and never blocks the same stop
-   twice.
+   twice. When plans are `in-progress` (per the `docs/plans/README.md` index), the nudge
+   names up to three of them so the agent ticks the steps it verified.
 
-4. **Bootstraps the structure** — the `/stella-agentic-workflow-docs:docs-init` skill runs
+5. **Bootstraps the structure** — the `/stella-agentic-workflow-docs:docs-init` skill runs
    [scripts/init-docs.sh](scripts/init-docs.sh), which idempotently copies the
    [templates/docs/](templates/docs/) tree (the single source of truth for the folders, their
    README index files, and the `*.template.md` document templates) into the repository, never
-   overwriting existing files.
+   overwriting existing files, and [scripts/init-claude-md.sh](scripts/init-claude-md.sh),
+   which adds the managed block below to `CLAUDE.md`.
 
-5. **Reconciles the tree with the conventions** — the
+6. **Works without the plugin loaded** — a plugin that is enabled in `.claude/settings.json`
+   but not installed on a machine runs no hooks and lists no skills, so it cannot warn about
+   itself. The repository's `CLAUDE.md` is always loaded, so the plugin keeps a short block
+   there ([templates/claude-md-block.md](templates/claude-md-block.md), between
+   `<!-- stella-agentic-workflow-docs:begin -->` / `:end -->` markers): it points at
+   `docs/README.md`, has the agent follow the folder READMEs by hand and ask the user to
+   install the plugin when the `docs-*` skills are missing, and covers plan mode. `docs-init`
+   adds it (never replacing an existing one); `docs-doctor` checks it and refreshes it with
+   `--fix`; once `docs/` is bootstrapped, the `SessionStart` hook notes when it is missing or
+   outdated.
+
+7. **Reconciles the tree with the conventions** — the
    `/stella-agentic-workflow-docs:docs-doctor` skill ([skills/docs-doctor/SKILL.md](skills/docs-doctor/SKILL.md))
    is for adding the plugin to a repository with existing docs, for plugin updates, and for
    records written without following the structure. It runs
@@ -59,9 +80,11 @@ organisation): [stella-agentic-workflow-docs.md](../../stella-agentic-workflow-d
    lessons kept elsewhere as records, and fixes index lines — moving
    content, never dropping it, and never inventing what no evidence supports. Stray
    documentation that is not a record is left alone. It never commits. The script alone
-   exits non-zero when `docs/` does not conform, so it can also gate CI.
+   exits non-zero when `docs/` does not conform, so it can also gate CI — the repository's
+   [`actions/docs-doctor`](../../actions/docs-doctor/action.yml) composite action does that
+   without installing or copying anything (see the [repository README](../../README.md#check-docs-in-ci)).
 
-6. **Gardens the tree on demand** — the `/stella-agentic-workflow-docs:docs-gc` skill
+8. **Gardens the tree on demand** — the `/stella-agentic-workflow-docs:docs-gc` skill
    ([skills/docs-gc/SKILL.md](skills/docs-gc/SKILL.md)) reviews what the records say, once
    `doctor-docs.sh` reports the structure clean (otherwise it defers to `docs-doctor`): it
    re-verifies or retires stale memories, marks obsolete learnings, merges near-duplicates,
@@ -70,7 +93,7 @@ organisation): [stella-agentic-workflow-docs.md](../../stella-agentic-workflow-d
    ever deleted; ADRs, specs, and plans are never removed), never editing the scaffold, and
    never committing: the diff is left for human review.
 
-7. **Writes and manages specs** — the `/stella-agentic-workflow-docs:docs-spec` skill
+9. **Writes and manages specs** — the `/stella-agentic-workflow-docs:docs-spec` skill
    ([skills/docs-spec/SKILL.md](skills/docs-spec/SKILL.md)) authors one spec record at a time
    following `docs/specs/README.md`: it creates a `draft` `SPEC-YYYYMMDD-slug.md` from the
    repository's own `spec.template.md` (asking only about gaps that would leave the spec
@@ -81,7 +104,7 @@ organisation): [stella-agentic-workflow-docs.md](../../stella-agentic-workflow-d
    It keeps the split rule — design and steps belong in a plan — leaves when to write specs
    to the workflows that use them, verifies with `doctor-docs.sh`, and never commits.
 
-8. **Writes and manages plans** — the `/stella-agentic-workflow-docs:docs-plan` skill
+10. **Writes and manages plans** — the `/stella-agentic-workflow-docs:docs-plan` skill
    ([skills/docs-plan/SKILL.md](skills/docs-plan/SKILL.md)) authors one plan record at a time
    following `docs/plans/README.md`: it creates a `proposed` `PLAN-YYYYMMDD-slug.md` from the
    repository's own `plan.template.md`, normally starting from a spec (spec → plan is the
@@ -99,8 +122,9 @@ organisation): [stella-agentic-workflow-docs.md](../../stella-agentic-workflow-d
 
 Every record is one file `<PREFIX>-YYYYMMDD-slug.md` starting with YAML front matter.
 
-- **adrs/** (`ADR-`) — architectural or design decisions; anything important for new and
-  existing features. Written at decision time. Body: `## Context` and `## Decision`.
+- **adrs/** (`ADR-`) — architectural or structural decisions that future work across the
+  project must follow; a choice local to one feature stays in its plan. Written at decision
+  time. Body: `## Context` and `## Decision`.
 - **specs/** (`SPEC-`) — what to build and why: objective, scope, requirements, acceptance
   criteria.
 - **plans/** (`PLAN-`) — how something will be built (approach, checkbox steps, verification),

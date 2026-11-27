@@ -45,23 +45,23 @@ PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(pwd)}"
 PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 
 # Nudge only when the docs structure is actually bootstrapped, using the same
-# definition as session-start.sh (every templates/docs file present, via the
+# definition as the other hooks (every templates/docs file present, via the
 # helper all the scripts share) — a repo with an unrelated docs/ folder gets
 # the bootstrap pointer at SessionStart, not a capture nudge pointing at
 # README files that do not exist.
-TEMPLATES_DIR="${PLUGIN_ROOT}/templates/docs"
-[ -d "${TEMPLATES_DIR}" ] || exit 0
 # shellcheck source=../scripts/lib/template-files.sh
 . "${PLUGIN_ROOT}/scripts/lib/template-files.sh" 2>/dev/null || exit 0
-total=0
-while IFS= read -r rel; do
-  total=$((total + 1))
-  [ -f "${PROJECT_DIR}/docs/${rel}" ] || exit 0
-done < <(template_files "${TEMPLATES_DIR}")
-# Zero enumerable framework files means a broken install: like
-# session-start.sh, treat "cannot check" as not bootstrapped rather than
-# nudging the agent toward README files that do not exist.
-[ "${total}" -gt 0 ] || exit 0
+docs_bootstrapped "${PLUGIN_ROOT}/templates/docs" "${PROJECT_DIR}/docs" || exit 0
+
+# In-progress plans (from their index lines; ids are [A-Za-z0-9-], so safe to
+# embed in the JSON below): name up to three so the agent ticks what it verified
+# — the newest, since the index is ordered oldest first.
+plans="$(grep -oE '^- PLAN-[0-9]{8}-[a-z0-9-]+ — in-progress — ' "${PROJECT_DIR}/docs/plans/README.md" 2>/dev/null \
+  | sed -E 's/^- (PLAN-[0-9]{8}-[a-z0-9-]+) .*/\1/' | tail -n 3 | paste -sd, - | sed 's/,/, /g')"
+progress=""
+if [ -n "${plans}" ]; then
+  progress=" In progress: ${plans} — tick the steps this session verified, and mark a plan done once every step holds."
+fi
 
 # Once per session, step 2: record the nudge in the marker before blocking, so
 # every later stop of this session passes through.
@@ -69,6 +69,5 @@ if [ -n "${marker}" ]; then
   { (umask 077 && mkdir -p "${marker_dir}") && : >"${marker}"; } 2>/dev/null
 fi
 
-cat <<'EOF'
-{"decision": "block", "reason": "stella-agentic-workflow-docs: before finishing, check whether this session produced anything durable — an architectural decision (docs/adrs/), a spec (docs/specs/), a plan worth keeping (docs/plans/), a fact a future session would otherwise rediscover (docs/memories/), or a lesson from something that failed (docs/learnings/). Each folder's README.md defines when a record qualifies and how to write it; update the folder index in the same change. If nothing qualifies — true for most sessions — finish now; do not invent records."}
-EOF
+printf '{"decision": "block", "reason": "%s"}\n' \
+  "stella-agentic-workflow-docs: before finishing, check whether this session produced anything durable — an architectural decision (docs/adrs/), a spec (docs/specs/), a plan worth keeping (docs/plans/), a fact a future session would otherwise rediscover (docs/memories/), or a lesson from something that failed (docs/learnings/). Each folder's README.md defines when a record qualifies and how to write it; update the folder index in the same change.${progress} If nothing qualifies — true for most sessions — finish now; do not invent records."

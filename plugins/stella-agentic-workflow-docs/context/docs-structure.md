@@ -1,7 +1,7 @@
 ## Agentic docs (stella.agentic.workflow.docs)
 
 This repository keeps knowledge agents leave behind in `docs/` — `adrs/` (architectural &
-design decisions), `specs/` (what to build and why), `plans/` (how to build it), `memories/`
+structural decisions), `specs/` (what to build and why), `plans/` (how to build it), `memories/`
 (durable facts not derivable from code or git history), `learnings/` (failures, gotchas,
 corrections). Each folder's `README.md` is the index of its contents.
 

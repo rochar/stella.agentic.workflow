@@ -13,3 +13,6 @@ jobs:
       # jq and shellcheck are preinstalled on ubuntu-latest runners.
       - name: Run repository checks
         run: bash scripts/checks.sh
+      # The same action consuming repositories use (see README, "Check docs in CI").
+      - name: Docs doctor action
+        uses: ./actions/docs-doctor

@@ -62,6 +62,21 @@ if [ "${missing_count}" -gt 0 ]; then
   else
     echo "Run /stella-agentic-workflow-docs:docs-init (or execute \"${PLUGIN_ROOT}/scripts/init-docs.sh\") to create them before writing any docs."
   fi
+  exit 0
+fi
+
+# docs/ is bootstrapped: check the block the plugin keeps in CLAUDE.md — the
+# only pointer to docs/ that sessions without the plugin get. Silent when it is
+# current, so a normal session pays nothing extra. (Bootstraps from before the
+# block existed are the usual case; docs-init's two notes above already add it.)
+# shellcheck source=../scripts/lib/claude-md-block.sh
+if . "${PLUGIN_ROOT}/scripts/lib/claude-md-block.sh" 2>/dev/null \
+  && [ -f "${PLUGIN_ROOT}/templates/claude-md-block.md" ]; then
+  claude_md="$(claude_md_file "${PROJECT_DIR}")"
+  if [ "$(claude_md_state "${claude_md}" "${PLUGIN_ROOT}/templates/claude-md-block.md")" != current ]; then
+    echo ""
+    echo "NOTE: ${claude_md#"${PROJECT_DIR}/"} lacks the current stella-agentic-workflow-docs block (it points sessions without the plugin at docs/). Run /stella-agentic-workflow-docs:docs-doctor to add or refresh it."
+  fi
 fi
 
 exit 0

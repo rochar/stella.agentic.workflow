@@ -31,6 +31,11 @@ per line — `[record] …` for records or index lines that break a convention, 
 content outside the structure — plus `README_MERGE` when the root `docs/README.md` has local
 additions the script could not merge (merge them by hand into the new template).
 
+`--fix` also adds or refreshes the plugin's managed block in `CLAUDE.md` (the lines between
+the `stella-agentic-workflow-docs:begin` / `:end` markers, which the plugin owns).
+`CLAUDE_MD_MERGE` means those markers are unpaired or repeated: keep one pair around the
+block, then re-run the script.
+
 Then read every folder `README.md` (now current). They are the source of truth for naming,
 front matter, statuses, split rules, and index-line formats; where they and this skill
 disagree, they win. Also read the template of each record type you are about to write.

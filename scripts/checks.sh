@@ -79,6 +79,64 @@ else
   fail "init-docs.sh did not recreate a deleted file"
 fi
 
+# --- 3b. init-claude-md.sh: adds the managed block, idempotent, never replaces ---
+note "init-claude-md.sh"
+INIT_MD="${PLUGIN_DIR}/scripts/init-claude-md.sh"
+BLOCK_BEGIN='<!-- stella-agentic-workflow-docs:begin -->'
+md_dir="${TMP_ROOT}/claude-md"
+mkdir -p "${md_dir}/new" "${md_dir}/existing" "${md_dir}/crlf"
+bash "${INIT_MD}" "${md_dir}/new" >/dev/null || fail "init-claude-md.sh exited non-zero without a CLAUDE.md"
+if grep -qxF "${BLOCK_BEGIN}" "${md_dir}/new/CLAUDE.md" 2>/dev/null; then
+  echo "ok: creates CLAUDE.md with the block"
+else
+  fail "init-claude-md.sh did not create CLAUDE.md with the block"
+fi
+printf '# Team rules\n\nKeep this line.' > "${md_dir}/existing/CLAUDE.md"
+bash "${INIT_MD}" "${md_dir}/existing" >/dev/null || fail "init-claude-md.sh exited non-zero on an existing CLAUDE.md"
+case "$(bash "${INIT_MD}" "${md_dir}/existing")" in
+  *"nothing to do"*) echo "ok: second run had nothing to do" ;;
+  *) fail "init-claude-md.sh is not idempotent" ;;
+esac
+if [ "$(grep -cxF "${BLOCK_BEGIN}" "${md_dir}/existing/CLAUDE.md")" -eq 1 ] \
+  && grep -qxF "Keep this line." "${md_dir}/existing/CLAUDE.md"; then
+  echo "ok: appends the block once and keeps existing content"
+else
+  fail "init-claude-md.sh lost content or duplicated the block: $(cat "${md_dir}/existing/CLAUDE.md")"
+fi
+sed -i.bak 's/^## Agentic docs$/## Team-edited heading/' "${md_dir}/existing/CLAUDE.md" && rm "${md_dir}/existing/CLAUDE.md.bak"
+bash "${INIT_MD}" "${md_dir}/existing" >/dev/null
+if grep -qxF "## Team-edited heading" "${md_dir}/existing/CLAUDE.md"; then
+  echo "ok: leaves an outdated block for docs-doctor"
+else
+  fail "init-claude-md.sh replaced an existing block"
+fi
+printf '# Rules\r\nLine.\r\n' > "${md_dir}/crlf/CLAUDE.md"
+bash "${INIT_MD}" "${md_dir}/crlf" >/dev/null
+if [ "$(grep -c $'\r$' "${md_dir}/crlf/CLAUDE.md")" -eq "$(wc -l < "${md_dir}/crlf/CLAUDE.md")" ]; then
+  echo "ok: keeps CRLF line endings"
+else
+  fail "init-claude-md.sh mixed line endings into a CRLF CLAUDE.md"
+fi
+# A block template checked out with CRLF (core.autocrlf=true) still reads as current.
+crlf_plugin="${TMP_ROOT}/crlf-plugin"
+cp -R "${PLUGIN_DIR}" "${crlf_plugin}"
+sed -i.bak $'s/$/\r/' "${crlf_plugin}/templates/claude-md-block.md" && rm "${crlf_plugin}/templates/claude-md-block.md.bak"
+mkdir -p "${md_dir}/crlf-template"
+bash "${crlf_plugin}/scripts/init-claude-md.sh" "${md_dir}/crlf-template" >/dev/null
+case "$(bash "${crlf_plugin}/scripts/init-claude-md.sh" "${md_dir}/crlf-template")" in
+  *"nothing to do"*) echo "ok: a CRLF checkout of the block template still reads as current" ;;
+  *) fail "a CRLF block template makes a fresh block read as outdated" ;;
+esac
+# A block in .claude/CLAUDE.md stays the managed one once a root CLAUDE.md appears.
+mkdir -p "${md_dir}/dotclaude/.claude"
+echo "# Rules" > "${md_dir}/dotclaude/.claude/CLAUDE.md"
+bash "${INIT_MD}" "${md_dir}/dotclaude" >/dev/null
+echo "# Root rules" > "${md_dir}/dotclaude/CLAUDE.md"
+case "$(bash "${INIT_MD}" "${md_dir}/dotclaude")" in
+  *".claude/CLAUDE.md already has the docs block"*) echo "ok: keeps managing the block in .claude/CLAUDE.md" ;;
+  *) fail "init-claude-md.sh added a second block to a new root CLAUDE.md" ;;
+esac
+
 # --- 4. session-start.sh hook smoke test ------------------------------------
 note "session-start.sh hook"
 context_probe="$(head -n 1 "${CONTEXT_FILE}")"
@@ -112,10 +170,20 @@ esac
 
 hook_out="$(CLAUDE_PROJECT_DIR="${target}" CLAUDE_PLUGIN_ROOT="${PLUGIN_DIR}" \
   bash "${PLUGIN_DIR}/hooks-handlers/session-start.sh")" \
-  || fail "hook exited non-zero in a bootstrapped repo"
+  || fail "hook exited non-zero in a bootstrapped repo without the CLAUDE.md block"
 case "${hook_out}" in
   *"not fully bootstrapped"*) fail "hook flagged a bootstrapped docs/ tree as missing files" ;;
-  *) echo "ok: hook is quiet when docs/ is bootstrapped" ;;
+  *"NOTE: CLAUDE.md lacks"*"docs-doctor"*) echo "ok: hook points a missing CLAUDE.md block at docs-doctor" ;;
+  *) fail "hook did not flag the missing CLAUDE.md block: ${hook_out}" ;;
+esac
+
+bash "${INIT_MD}" "${target}" >/dev/null
+hook_out="$(CLAUDE_PROJECT_DIR="${target}" CLAUDE_PLUGIN_ROOT="${PLUGIN_DIR}" \
+  bash "${PLUGIN_DIR}/hooks-handlers/session-start.sh")" \
+  || fail "hook exited non-zero in a bootstrapped repo"
+case "${hook_out}" in
+  *"NOTE:"*) fail "hook printed a NOTE for a bootstrapped repo with the CLAUDE.md block: ${hook_out}" ;;
+  *) echo "ok: hook is quiet when docs/ and the CLAUDE.md block are in place" ;;
 esac
 
 # --- 4b. stop.sh hook smoke test ---------------------------------------------
@@ -172,6 +240,23 @@ else
   fail "stop hook nudged a non-framework docs/ folder: ${stop_out}"
 fi
 
+# In-progress plans are named in the nudge so the agent ticks what it verified.
+inprog="${TMP_ROOT}/inprog"
+cp -R "${target}" "${inprog}"
+sed -i.bak 's/^_No plans yet\._$/- PLAN-20260101-add-cache — in-progress — Cache responses/' \
+  "${inprog}/docs/plans/README.md" && rm "${inprog}/docs/plans/README.md.bak"
+stop_out="$(run_stop false "${inprog}" "${sid}-inprog")"
+if printf '%s' "${stop_out}" | jq -e '.reason | contains("In progress: PLAN-20260101-add-cache —")' >/dev/null 2>&1; then
+  echo "ok: stop hook names in-progress plans"
+else
+  fail "stop hook did not name the in-progress plan (or emitted invalid JSON): ${stop_out}"
+fi
+if printf '%s' "$(run_stop false "${target}" "${sid}-noplan")" | jq -e '.reason | contains("In progress") | not' >/dev/null 2>&1; then
+  echo "ok: stop hook names no plan when none is in progress"
+else
+  fail "stop hook mentioned in-progress plans in a repo without any"
+fi
+
 # Without CLAUDE_PLUGIN_ROOT the hook must self-locate (the path
 # for manual runs); run_stop covers the env-provided production path.
 stop_out="$(printf '{"session_id": "%s", "stop_hook_active": false}' "${sid}-noenv" \
@@ -182,6 +267,32 @@ if printf '%s' "${stop_out}" | jq -e '.decision == "block"' >/dev/null 2>&1; the
   echo "ok: stop hook self-locates when CLAUDE_PLUGIN_ROOT is unset"
 else
   fail "stop hook did not nudge via self-location fallback: ${stop_out}"
+fi
+
+# --- 4c. exit-plan-mode.sh hook smoke test ----------------------------------
+note "exit-plan-mode.sh hook"
+run_plan_hook() { # $1 = project dir
+  printf '{"tool_name": "ExitPlanMode"}' \
+    | CLAUDE_PROJECT_DIR="$1" CLAUDE_PLUGIN_ROOT="${PLUGIN_DIR}" bash "${PLUGIN_DIR}/hooks-handlers/exit-plan-mode.sh"
+}
+plan_out="$(run_plan_hook "${target}")" || fail "exit-plan-mode hook exited non-zero with docs/"
+if printf '%s' "${plan_out}" | jq -e '.hookSpecificOutput.hookEventName == "PostToolUse"
+    and (.hookSpecificOutput.additionalContext | contains("docs-plan"))' >/dev/null 2>&1; then
+  echo "ok: exit-plan-mode hook asks for the plan record via valid PostToolUse JSON"
+else
+  fail "exit-plan-mode hook did not emit valid additionalContext JSON: ${plan_out}"
+fi
+failures_before=${failures}
+for dir in "${empty}" "${plain}"; do
+  plan_out="$(run_plan_hook "${dir}")" || fail "exit-plan-mode hook exited non-zero in ${dir}"
+  [ -z "${plan_out}" ] || fail "exit-plan-mode hook spoke in a repo without a bootstrapped docs/: ${plan_out}"
+done
+[ "${failures}" -eq "${failures_before}" ] && echo "ok: exit-plan-mode hook is silent without a bootstrapped docs/"
+if jq -e '.hooks.PostToolUse[] | select(.matcher == "ExitPlanMode") | .hooks[].command | contains("exit-plan-mode.sh")' \
+    "${PLUGIN_DIR}/hooks/hooks.json" >/dev/null 2>&1; then
+  echo "ok: hooks.json wires exit-plan-mode.sh to PostToolUse ExitPlanMode"
+else
+  fail "hooks.json does not wire exit-plan-mode.sh to a PostToolUse ExitPlanMode matcher"
 fi
 
 # --- 5. This repo's docs/ carries the templates/docs scaffold ----------------
@@ -258,6 +369,11 @@ DOCTOR="${PLUGIN_DIR}/scripts/doctor-docs.sh"
 fresh="${TMP_ROOT}/doctor-fresh"
 mkdir -p "${fresh}"
 bash "${PLUGIN_DIR}/scripts/init-docs.sh" "${fresh}" >/dev/null
+case "$(bash "${DOCTOR}" "${fresh}")" in
+  *"] CLAUDE_MD_MISSING CLAUDE.md "*) echo "ok: doctor reports CLAUDE_MD_MISSING" ;;
+  *) fail "doctor did not report a missing CLAUDE.md block" ;;
+esac
+bash "${INIT_MD}" "${fresh}" >/dev/null
 if bash "${DOCTOR}" "${fresh}" >/dev/null; then
   echo "ok: a fresh bootstrap conforms"
 else
@@ -286,8 +402,9 @@ echo "# old" > "${drift}/docs/plans/problem.template.md"
 rm "${drift}/docs/specs/README.md"
 echo "# 0001 — Wrong layout" > "${drift}/docs/memories/0001-wrong-layout.txt"
 
+sed -i.bak 's/^## Agentic docs$/## Old heading/' "${drift}/CLAUDE.md" && rm "${drift}/CLAUDE.md.bak"
 doctor_out="$(bash "${DOCTOR}" "${drift}")" && fail "doctor exited 0 on a drifted tree"
-for code in README_DRIFT TEMPLATE_DRIFT OBSOLETE_TEMPLATE MISSING BAD_NAME; do
+for code in README_DRIFT TEMPLATE_DRIFT OBSOLETE_TEMPLATE MISSING BAD_NAME CLAUDE_MD_DRIFT; do
   case "${doctor_out}" in
     *"] ${code} "*) echo "ok: doctor reports ${code}" ;;
     *) fail "doctor did not report ${code}: ${doctor_out}" ;;
@@ -311,6 +428,20 @@ if [ ! -e "${drift}/docs/plans/problem.template.md" ] && [ -f "${drift}/docs/spe
 else
   fail "--fix did not repair the scaffold"
 fi
+if grep -qxF "## Agentic docs" "${drift}/CLAUDE.md" && ! grep -qxF "## Old heading" "${drift}/CLAUDE.md"; then
+  echo "ok: --fix refreshes the CLAUDE.md block"
+else
+  fail "--fix did not refresh the CLAUDE.md block"
+fi
+broken_md="${TMP_ROOT}/doctor-broken-md"
+cp -R "${fresh}" "${broken_md}"
+echo "${BLOCK_BEGIN}" >> "${broken_md}/CLAUDE.md"
+cp "${broken_md}/CLAUDE.md" "${TMP_ROOT}/broken-claude-md.orig"
+case "$(bash "${DOCTOR}" --fix "${broken_md}")" in
+  *"] CLAUDE_MD_MERGE CLAUDE.md "*) echo "ok: doctor reports repeated markers as CLAUDE_MD_MERGE" ;;
+  *) fail "doctor did not report repeated CLAUDE.md markers" ;;
+esac
+cmp -s "${broken_md}/CLAUDE.md" "${TMP_ROOT}/broken-claude-md.orig" || fail "--fix changed a CLAUDE.md with broken markers"
 # OS metadata files are never findings; --fix never deletes a *.template.md in
 # a folder the plugin does not own; index-line length counts characters, not
 # bytes, whatever the locale.
