@@ -27,6 +27,9 @@ Stop and ask only when you can't continue without me, or before anything destruc
   - `stella-agentic-workflow-docs` — the `docs/` structure: hooks, injected context, the
     `templates/docs/` scaffold, and the `docs-init`, `docs-doctor`, `docs-gc`, `docs-spec`,
     `docs-plan` skills.
+  - `stella-agentic-workflow-sdlc` — the development lifecycle for AI agents. A skeleton for
+    now: only a manifest whose `dependencies` require the docs plugin and, from
+    `claude-plugins-official`, `commit-commands`, `claude-md-management`, and `feature-dev`.
 - `docs/` — this repo's own instance of that structure.
 - `actions/<name>/action.yml` — GitHub Actions for consuming repos' CI (e.g. `docs-doctor`
   runs `doctor-docs.sh`); this repo's own CI uses them too.
@@ -43,6 +46,9 @@ Stop and ask only when you can't continue without me, or before anything destruc
 - Any change to a plugin's artifacts (manifest, hooks, skills, agents, commands, scripts,
   context, templates) updates its root `<plugin-name>.md` map in the same change. A new plugin
   ships its map, a row in the README's Plugins table, and its `marketplace.json` entry.
+- A plugin's `dependencies` are listed identically in its `plugin.json` and its
+  `marketplace.json` entry, and every other marketplace they name is in
+  `allowCrossMarketplaceDependenciesOn` (otherwise the install silently skips them).
 - `context/docs-structure.md` is injected into every session of every consuming repo: keep it a
   thin pointer. Record conventions belong in the folder `README.md`s.
 - `templates/claude-md-block.md` is the managed block in every consuming repo's `CLAUDE.md`,
@@ -52,7 +58,7 @@ Stop and ask only when you can't continue without me, or before anything destruc
 ## Tests
 
 `bash scripts/checks.sh` runs every check (JSON validity, shellcheck, bootstrap idempotency,
-hook behaviour, doctor, scaffold diff, context word budget, plugin visual maps). CI runs it on pushes to `main` and
+hook behaviour, doctor, scaffold diff, context word budget, plugin visual maps, plugin dependencies). CI runs it on pushes to `main` and
 on pull requests.
 
 <!-- stella-agentic-workflow-docs:begin -->

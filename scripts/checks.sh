@@ -650,6 +650,58 @@ for pdir in "${REPO_ROOT}"/plugins/*/; do
   fi
 done
 
+# --- 8. Plugin dependencies are installable ----------------------------------
+# A dependency on another marketplace installs only if marketplace.json lists
+# that marketplace in allowCrossMarketplaceDependenciesOn. Declared only in
+# plugin.json, a non-allowlisted one is skipped silently and the plugin then
+# fails to load; declared in the marketplace entry too, the install is refused
+# with an error. So both lists must exist and match.
+note "plugin dependencies"
+MARKETPLACE_JSON="${REPO_ROOT}/.claude-plugin/marketplace.json"
+# Every jq output read below goes through tr: a native Windows jq.exe ends its lines with CRLF.
+MARKETPLACE_NAME="$(jq -r '.name // empty' "${MARKETPLACE_JSON}" | tr -d '\r')" \
+  || fail "cannot read the marketplace name from .claude-plugin/marketplace.json"
+# Normalises "name", "name@marketplace", and {name, marketplace, version} to one
+# "name[@marketplace][ version]" string each.
+DEPS_JQ='[(.dependencies // [])[] | if type == "object" then .name + (if .marketplace then "@" + .marketplace else "" end) + (if .version then " " + .version else "" end) else . end] | sort | .[]'
+for pdir in "${REPO_ROOT}"/plugins/*/; do
+  name="$(basename "${pdir%/}")"
+  failures_before=${failures}
+  # A jq failure must fail the check: its empty output would read as "no dependencies".
+  if ! manifest_deps="$(jq -r "${DEPS_JQ}" "${pdir}.claude-plugin/plugin.json" | tr -d '\r')"; then
+    fail "${name}: cannot read the dependencies in plugin.json"
+    continue
+  fi
+  if ! entry_deps="$(jq -r --arg n "${name}" ".plugins[] | select(.name == \$n) | ${DEPS_JQ}" "${MARKETPLACE_JSON}" | tr -d '\r')"; then
+    fail "${name}: cannot read the dependencies in its marketplace.json entry"
+    continue
+  fi
+  if [ "${manifest_deps}" != "${entry_deps}" ]; then
+    fail "${name}: dependencies in plugin.json and in its marketplace.json entry differ"
+  fi
+  while IFS= read -r dep; do
+    dep="${dep%% *}" # the version constraint plays no part in where it installs from
+    # Qualified with this marketplace's own name, it must be one of its plugins.
+    case "${dep}" in *@"${MARKETPLACE_NAME}") dep="${dep%@*}" ;; esac
+    case "${dep}" in
+      *@*)
+        if ! jq -e --arg m "${dep#*@}" '(.allowCrossMarketplaceDependenciesOn // []) | index($m)' \
+            "${MARKETPLACE_JSON}" >/dev/null; then
+          fail "${name}: dependency ${dep} is in a marketplace missing from allowCrossMarketplaceDependenciesOn"
+        fi
+        ;;
+      "") : ;;
+      *)
+        if ! jq -e --arg n "${dep}" '.plugins | map(.name) | index($n)' "${MARKETPLACE_JSON}" >/dev/null; then
+          fail "${name}: dependency ${dep} is not a plugin of this marketplace"
+        fi
+        ;;
+    esac
+  done <<< "${manifest_deps}"
+  [ "${failures}" -eq "${failures_before}" ] \
+    && echo "ok: ${name} ($(printf '%s' "${manifest_deps}" | grep -c . || true) dependencies)"
+done
+
 # --- summary -----------------------------------------------------------------
 echo
 if [ "${failures}" -gt 0 ]; then

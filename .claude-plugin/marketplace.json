@@ -5,6 +5,7 @@
     "name": "Ricardo Rocha",
     "email": "rochar@gmail.com"
   },
+  "allowCrossMarketplaceDependenciesOn": ["claude-plugins-official"],
   "plugins": [
     {
       "name": "stella-agentic-workflow-docs",
@@ -16,6 +17,23 @@
         "name": "Ricardo Rocha"
       },
       "homepage": "https://github.com/rochar/stella.agentic.workflow"
+    },
+    {
+      "name": "stella-agentic-workflow-sdlc",
+      "displayName": "stella.agentic.workflow.sdlc",
+      "description": "The software development lifecycle for AI agents: one spec → plan → build → review → commit workflow, and the plugins every repository needs to follow it.",
+      "source": "./plugins/stella-agentic-workflow-sdlc",
+      "category": "workflow",
+      "author": {
+        "name": "Ricardo Rocha"
+      },
+      "homepage": "https://github.com/rochar/stella.agentic.workflow",
+      "dependencies": [
+        "stella-agentic-workflow-docs",
+        "commit-commands@claude-plugins-official",
+        "claude-md-management@claude-plugins-official",
+        "feature-dev@claude-plugins-official"
+      ]
     }
   ]
 }

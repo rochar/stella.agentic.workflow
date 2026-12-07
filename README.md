@@ -27,6 +27,20 @@ committed to the repository, owned by the team, and the same in every repo.
    }
    ```
 
+   For the full development lifecycle, install `stella-agentic-workflow-sdlc@stella-agentic`
+   in step 1 instead. It installs the docs plugin and three official plugins with it; enable
+   all five:
+
+   ```json
+   "enabledPlugins": {
+     "stella-agentic-workflow-docs@stella-agentic": true,
+     "stella-agentic-workflow-sdlc@stella-agentic": true,
+     "commit-commands@claude-plugins-official": true,
+     "claude-md-management@claude-plugins-official": true,
+     "feature-dev@claude-plugins-official": true
+   }
+   ```
+
 3. **Bootstrap** the structure in a new Claude Code session (or run `/reload-plugins` in an
    open one):
 
@@ -107,6 +121,7 @@ non-zero on findings.
 | Plugin | What it does | Details |
 | --- | --- | --- |
 | `stella-agentic-workflow-docs` | The `docs/` structure, its session hooks, and the `docs-*` commands | [README](plugins/stella-agentic-workflow-docs/README.md) · [visual map](stella-agentic-workflow-docs.md) |
+| `stella-agentic-workflow-sdlc` | The development lifecycle for AI agents; today it requires the docs plugin plus `feature-dev`, `commit-commands`, and `claude-md-management`, and installs them with it | [README](plugins/stella-agentic-workflow-sdlc/README.md) · [visual map](stella-agentic-workflow-sdlc.md) |
 
 ## Contributing
 

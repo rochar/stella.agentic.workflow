@@ -38,4 +38,4 @@ characters.
 
 ## Index
 
-- PLAN-20260930-add-dev-workflow-plugin — proposed — Dev-workflow plugin skeleton with its dependencies
+- PLAN-20260930-add-dev-workflow-plugin — in-progress — Dev-workflow plugin skeleton with its dependencies
