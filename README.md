@@ -5,57 +5,54 @@ committed to the repository, owned by the team, and the same in every repo.
 
 ## Quickstart
 
-1. **Install the plugin** — every collaborator runs this once, from the repository folder:
+Requires `bash`, which the plugin's hooks and scripts run in (on Windows, Git for Windows
+provides it).
+
+### Set up a repository
+
+Once per repository, from its folder:
+
+1. **Install the plugin**:
 
    ```
-   claude plugin marketplace add rochar/stella.agentic.workflow
+   claude plugin marketplace add rochar/stella.agentic.workflow --scope project
    claude plugin install stella-agentic-workflow-docs@stella-agentic --scope project
    ```
 
-2. **Enable it for the repository** — add this to the repository's `.claude/settings.json`:
+   Both commands record themselves in `.claude/settings.json`: the marketplace under
+   `extraKnownMarketplaces`, the plugin under `enabledPlugins`.
 
-   ```json
-   {
-     "extraKnownMarketplaces": {
-       "stella-agentic": {
-         "source": { "source": "github", "repo": "rochar/stella.agentic.workflow" }
-       }
-     },
-     "enabledPlugins": {
-       "stella-agentic-workflow-docs@stella-agentic": true
-     }
-   }
-   ```
-
-   For the full development lifecycle, install `stella-agentic-workflow-sdlc@stella-agentic`
-   in step 1 instead. It installs the docs plugin and three official plugins with it; enable
-   all five:
-
-   ```json
-   "enabledPlugins": {
-     "stella-agentic-workflow-docs@stella-agentic": true,
-     "stella-agentic-workflow-sdlc@stella-agentic": true,
-     "commit-commands@claude-plugins-official": true,
-     "claude-md-management@claude-plugins-official": true,
-     "feature-dev@claude-plugins-official": true
-   }
-   ```
-
-3. **Bootstrap** the structure in a new Claude Code session (or run `/reload-plugins` in an
+2. **Bootstrap** the structure in a new Claude Code session (or run `/reload-plugins` in an
    open one):
 
    ```
    /stella-agentic-workflow-docs:docs-init
    ```
 
-   This creates `docs/` and adds a short managed block to `CLAUDE.md`. The block reaches
-   sessions where the plugin is not installed: it points them at `docs/` and has them ask
-   the user to install it.
+   This creates `docs/` — five folders, each with a `README.md` index and a record
+   template — and adds a short managed block to `CLAUDE.md`. The block reaches sessions
+   where the plugin is not installed: it points them at `docs/` and has them ask the user to
+   install it.
 
-4. **Commit** `.claude/settings.json`, `CLAUDE.md`, and the new `docs/` folder.
+3. **Commit** `.claude/settings.json`, `CLAUDE.md`, and the new `docs/` folder.
 
-Steps 2–4 are done once per repository; every collaborator still runs step 1 on their own
-machine.
+### Join a repository that already uses it
+
+Run the two commands from step 1 once, in your clone. The settings are already committed,
+so this changes no files.
+
+### Add the lifecycle plugin
+
+`stella-agentic-workflow-sdlc` is a skeleton today: it defines no workflow yet, and only
+installs the docs plugin together with `feature-dev`, `commit-commands`, and
+`claude-md-management` from the official marketplace. To use it, install it in place of the
+docs plugin in step 1:
+
+```
+claude plugin install stella-agentic-workflow-sdlc@stella-agentic --scope project
+```
+
+This enables all five plugins in `.claude/settings.json`.
 
 ## What you get
 
