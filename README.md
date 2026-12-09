@@ -43,16 +43,23 @@ so this changes no files.
 
 ### Add the lifecycle plugin
 
-`stella-agentic-workflow-sdlc` is a skeleton today: it defines no workflow yet, and only
-installs the docs plugin together with `feature-dev`, `commit-commands`, and
-`claude-md-management` from the official marketplace. To use it, install it in place of the
-docs plugin in step 1:
+`stella-agentic-workflow-sdlc` adds a development workflow on top of the records: every code
+change takes a Small, Feature or Large track, each with its own chain of spec, plan, build,
+review, tests and commit. To use it, install it in place of the docs plugin in step 1:
 
 ```
 claude plugin install stella-agentic-workflow-sdlc@stella-agentic --scope project
 ```
 
-This enables all five plugins in `.claude/settings.json`.
+This enables five plugins in `.claude/settings.json`: this one, the docs plugin, and
+`feature-dev`, `commit-commands`, and `claude-md-management` from the official marketplace.
+
+The next session after `docs-init` creates two files in `docs/stella-agentic-workflow-sdlc/`:
+
+- `workflow.md` — the workflow, with a diagram. The plugin owns it and rewrites it after an
+  update.
+- `config.md` — yours: this repository's test commands, CI, and anything it does differently.
+  Fill it in and commit both.
 
 ## What you get
 
@@ -118,7 +125,7 @@ non-zero on findings.
 | Plugin | What it does | Details |
 | --- | --- | --- |
 | `stella-agentic-workflow-docs` | The `docs/` structure, its session hooks, and the `docs-*` commands | [README](plugins/stella-agentic-workflow-docs/README.md) · [visual map](stella-agentic-workflow-docs.md) |
-| `stella-agentic-workflow-sdlc` | The development lifecycle for AI agents; today it requires the docs plugin plus `feature-dev`, `commit-commands`, and `claude-md-management`, and installs them with it | [README](plugins/stella-agentic-workflow-sdlc/README.md) · [visual map](stella-agentic-workflow-sdlc.md) |
+| `stella-agentic-workflow-sdlc` | The development workflow: Small, Feature and Large tracks, deployed to `docs/` and configured per repository; installs the docs plugin, `feature-dev`, `commit-commands`, and `claude-md-management` with it | [README](plugins/stella-agentic-workflow-sdlc/README.md) · [visual map](stella-agentic-workflow-sdlc.md) |
 
 ## Contributing
 

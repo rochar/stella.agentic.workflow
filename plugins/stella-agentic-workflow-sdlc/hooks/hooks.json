@@ -1,0 +1,15 @@
+{
+  "description": "Points every session at the repository's development workflow and keeps docs/stella-agentic-workflow-sdlc/workflow.md current.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks-handlers/session-start.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}

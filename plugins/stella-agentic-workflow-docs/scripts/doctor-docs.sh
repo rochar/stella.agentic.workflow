@@ -531,6 +531,9 @@ if [ -d "${DOCS_DIR}" ]; then
     [ "${name}" = "README.md" ] && continue
     is_os_junk "${name}" && continue
     if [ -d "${entry}" ] && [ -d "${TEMPLATES_DIR}/${name}" ]; then continue; fi
+    # A folder named after another plugin of this marketplace belongs to that
+    # plugin (e.g. the sdlc plugin's workflow.md and config.md), not to a record type.
+    case "${name}" in stella-agentic-workflow-*) [ -d "${entry}" ] && continue ;; esac
     report stray OUTSIDE_STRUCTURE "$(rel_path "${entry}")$( [ -d "${entry}" ] && echo /)" \
       "not part of the docs structure; adopt what fits a record type, leave the rest"
   done

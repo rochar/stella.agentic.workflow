@@ -322,6 +322,10 @@ flowchart TD
     SP -. "approved: next, plan from it" .-> PL
 ```
 
+`doctor-docs.sh` reports other content in `docs/` as `[stray]`, except a
+`docs/stella-agentic-workflow-*/` folder: that belongs to the marketplace plugin of the same
+name (the sdlc plugin's `workflow.md` and `config.md`) and is never a finding.
+
 ## Keeping this map current
 
 This file must be updated in the same change as any change to the plugin's artifacts — see

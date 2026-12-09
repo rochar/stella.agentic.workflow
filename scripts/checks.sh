@@ -9,6 +9,9 @@ PLUGIN_DIR="${REPO_ROOT}/plugins/stella-agentic-workflow-docs"
 TEMPLATES_DIR="${PLUGIN_DIR}/templates/docs"
 DOCS_DIR="${REPO_ROOT}/docs"
 CONTEXT_FILE="${PLUGIN_DIR}/context/docs-structure.md"
+SDLC_DIR="${REPO_ROOT}/plugins/stella-agentic-workflow-sdlc"
+SDLC_FOLDER="stella-agentic-workflow-sdlc"
+SDLC_CONTEXT_FILE="${SDLC_DIR}/context/dev-workflow.md"
 
 failures=0
 fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
@@ -295,6 +298,204 @@ else
   fail "hooks.json does not wire exit-plan-mode.sh to a PostToolUse ExitPlanMode matcher"
 fi
 
+# --- 4d. sdlc plugin: deploy-workflow.sh and its SessionStart hook -----------
+note "sdlc deploy-workflow.sh and session-start.sh hook"
+SDLC_DEPLOY="${SDLC_DIR}/scripts/deploy-workflow.sh"
+SDLC_TMPL="${SDLC_DIR}/templates/${SDLC_FOLDER}"
+run_sdlc_hook() { # $1 = project dir
+  CLAUDE_PROJECT_DIR="$1" CLAUDE_PLUGIN_ROOT="${SDLC_DIR}" bash "${SDLC_DIR}/hooks-handlers/session-start.sh"
+}
+sdlc_probe="$(head -n 1 "${SDLC_CONTEXT_FILE}")"
+# The least the deploy accepts as a bootstrapped docs/ (see its gate).
+sdlc_min_docs() { # $1 = repo dir
+  mkdir -p "$1/docs/adrs" "$1/docs/specs" "$1/docs/plans"
+  for f in README.md adrs/README.md specs/README.md plans/README.md; do echo "# Docs" > "$1/docs/${f}"; done
+}
+
+if bash "${SDLC_DEPLOY}" "${empty}" >/dev/null 2>&1 || [ -e "${empty}/docs" ]; then
+  fail "deploy-workflow.sh deployed (or exited 0) in a repo without docs/"
+else
+  echo "ok: deploy refuses a repo without a bootstrapped docs/ and creates nothing"
+fi
+hook_out="$(run_sdlc_hook "${empty}")" || fail "sdlc hook exited non-zero in a repo without docs/"
+case "${hook_out}" in
+  *"${sdlc_probe}"*) fail "sdlc hook pointed at a workflow file it did not deploy" ;;
+  *"docs-init"*)
+    if [ -e "${empty}/docs" ]; then
+      fail "sdlc hook created docs/ in a repo without it"
+    else
+      echo "ok: sdlc hook points a repo without docs/ at docs-init and creates nothing"
+    fi ;;
+  *) fail "sdlc hook did not point a repo without docs/ at docs-init: ${hook_out}" ;;
+esac
+
+# A docs/README.md alone is any repository's own documentation, not the framework.
+sdlc_plain="${TMP_ROOT}/sdlc-plain"
+mkdir -p "${sdlc_plain}/docs"
+echo "# My product docs" > "${sdlc_plain}/docs/README.md"
+hook_out="$(run_sdlc_hook "${sdlc_plain}")" || fail "sdlc hook exited non-zero in a repo with its own docs/"
+bash "${SDLC_DEPLOY}" "${sdlc_plain}" >/dev/null 2>&1
+if [ "$?" -eq 3 ] && [ ! -e "${sdlc_plain}/docs/${SDLC_FOLDER}" ] && [[ "${hook_out}" == NOTE:*docs-init*docs-doctor* ]]; then
+  echo "ok: a repo with only its own docs/README.md gets the docs-init note and no workflow folder"
+else
+  fail "sdlc deployed into (or did not exit 3 for) a docs/ that is not the framework's: ${hook_out}"
+fi
+
+sdlc_repo="${TMP_ROOT}/sdlc"
+mkdir -p "${sdlc_repo}"
+bash "${PLUGIN_DIR}/scripts/init-docs.sh" "${sdlc_repo}" >/dev/null
+sdlc_dest="${sdlc_repo}/docs/${SDLC_FOLDER}"
+hook_out="$(run_sdlc_hook "${sdlc_repo}")" || fail "sdlc hook exited non-zero in a bootstrapped repo"
+case "${hook_out}" in
+  *"${sdlc_probe}"*"created docs/${SDLC_FOLDER}/workflow.md"*"created docs/${SDLC_FOLDER}/config.md"*)
+    echo "ok: sdlc hook injects the pointer and reports both created files" ;;
+  *) fail "sdlc hook did not print its context and the two created files: ${hook_out}" ;;
+esac
+if cmp -s "${SDLC_TMPL}/workflow.md" "${sdlc_dest}/workflow.md" && cmp -s "${SDLC_TMPL}/config.md" "${sdlc_dest}/config.md"; then
+  echo "ok: both files deployed from the templates"
+else
+  fail "deployed workflow.md / config.md differ from the templates"
+fi
+hook_out="$(run_sdlc_hook "${sdlc_repo}")"
+if [ "${hook_out}" = "$(cat "${SDLC_CONTEXT_FILE}")" ]; then
+  echo "ok: a second session prints only the pointer"
+else
+  fail "sdlc hook is not quiet once deployed: ${hook_out}"
+fi
+echo "local edit" >> "${sdlc_dest}/workflow.md"
+echo "repo setting" >> "${sdlc_dest}/config.md"
+deploy_out="$(bash "${SDLC_DEPLOY}" "${sdlc_repo}")" || fail "deploy-workflow.sh exited non-zero on an edited tree"
+if cmp -s "${SDLC_TMPL}/workflow.md" "${sdlc_dest}/workflow.md" && grep -qxF "repo setting" "${sdlc_dest}/config.md"; then
+  echo "ok: an edited workflow.md is restored and an edited config.md survives"
+else
+  fail "deploy did not restore workflow.md, or it overwrote config.md"
+fi
+case "${deploy_out}" in
+  *"rewrote docs/${SDLC_FOLDER}/workflow.md"*) echo "ok: deploy reports the rewrite" ;;
+  *) fail "deploy did not report rewriting workflow.md: ${deploy_out}" ;;
+esac
+sed -i.bak $'s/$/\r/' "${sdlc_dest}/workflow.md" && rm "${sdlc_dest}/workflow.md.bak"
+if deploy_out="$(bash "${SDLC_DEPLOY}" "${sdlc_repo}")" && [ -z "${deploy_out}" ]; then
+  echo "ok: a CRLF checkout of workflow.md is not rewritten"
+else
+  fail "deploy rewrote a workflow.md that differs only in line endings, or exited non-zero: ${deploy_out}"
+fi
+# Collaborators on different plugin versions: a copy stamped by a newer version
+# is left alone (with a note); an older or equal stamp is rewritten.
+sed -i.bak '1s/workflow v[0-9.]*[0-9]/workflow v99.0.0/' "${sdlc_dest}/workflow.md" && rm "${sdlc_dest}/workflow.md.bak"
+deploy_out="$(bash "${SDLC_DEPLOY}" "${sdlc_repo}")" || fail "deploy-workflow.sh exited non-zero on a newer workflow.md"
+if [[ "${deploy_out}" == *"newer than"*"claude plugin update"* ]] && head -n 1 "${sdlc_dest}/workflow.md" | grep -qF "workflow v99.0.0"; then
+  echo "ok: a workflow.md from a newer plugin version is left alone, with a note"
+else
+  fail "deploy overwrote (or did not report) a workflow.md stamped by a newer plugin version: ${deploy_out}"
+fi
+# Leaving a newer workflow.md alone must not skip a config.md that is missing.
+mv "${sdlc_dest}/config.md" "${TMP_ROOT}/sdlc-config.keep"
+bash "${SDLC_DEPLOY}" "${sdlc_repo}" >/dev/null
+if cmp -s "${SDLC_TMPL}/config.md" "${sdlc_dest}/config.md" && head -n 1 "${sdlc_dest}/workflow.md" | grep -qF "workflow v99.0.0"; then
+  echo "ok: next to a newer workflow.md a missing config.md is still created"
+else
+  fail "deploy did not create config.md next to a workflow.md stamped by a newer plugin version"
+fi
+mv "${TMP_ROOT}/sdlc-config.keep" "${sdlc_dest}/config.md"
+sed -i.bak '1s/workflow v[0-9.]*[0-9]/workflow v0.0.1/' "${sdlc_dest}/workflow.md" && rm "${sdlc_dest}/workflow.md.bak"
+bash "${SDLC_DEPLOY}" "${sdlc_repo}" >/dev/null
+if cmp -s <(tr -d '\r' < "${SDLC_TMPL}/workflow.md") <(tr -d '\r' < "${sdlc_dest}/workflow.md"); then
+  echo "ok: a workflow.md from an older plugin version is rewritten"
+else
+  fail "deploy did not rewrite a workflow.md stamped by an older plugin version"
+fi
+# The stamp is the plugin's version (read without jq, so this runs everywhere).
+sdlc_version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${SDLC_DIR}/.claude-plugin/plugin.json" | head -n 1)"
+if [ -n "${sdlc_version}" ] && head -n 1 "${SDLC_TMPL}/workflow.md" | grep -qF "workflow v${sdlc_version}."; then
+  echo "ok: the workflow.md template is stamped with the plugin version (${sdlc_version})"
+else
+  fail "the first line of the workflow.md template must carry \"workflow v${sdlc_version}.\" — the version in the sdlc plugin.json"
+fi
+# The docs doctor leaves the folder alone: it belongs to the sdlc plugin.
+case "$(bash "${PLUGIN_DIR}/scripts/doctor-docs.sh" "${sdlc_repo}")" in
+  *"docs/${SDLC_FOLDER}"*) fail "doctor-docs.sh reports docs/${SDLC_FOLDER}/ as a finding" ;;
+  *) echo "ok: doctor-docs.sh does not report docs/${SDLC_FOLDER}/" ;;
+esac
+# A failed deploy keeps the pointer (exit 0) and tells the session, on stdout:
+# stderr never reaches it, and the pointer names files that may not be there.
+sdlc_blocked="${TMP_ROOT}/sdlc-blocked"
+sdlc_min_docs "${sdlc_blocked}"
+echo "in the way" > "${sdlc_blocked}/docs/${SDLC_FOLDER}"
+hook_out="$(run_sdlc_hook "${sdlc_blocked}" 2>/dev/null)" || fail "sdlc hook exited non-zero when the deploy failed"
+case "${hook_out}" in
+  *"${sdlc_probe}"*"NOTE: stella-agentic-workflow-sdlc: could not deploy"*)
+    echo "ok: sdlc hook keeps the pointer and tells the session when the deploy fails" ;;
+  *) fail "sdlc hook did not report a failed deploy on stdout: ${hook_out}" ;;
+esac
+# A folder where workflow.md belongs is not written into and not reported as created.
+sdlc_dir="${TMP_ROOT}/sdlc-dir"
+sdlc_min_docs "${sdlc_dir}"
+mkdir -p "${sdlc_dir}/docs/${SDLC_FOLDER}/workflow.md"
+if bash "${SDLC_DEPLOY}" "${sdlc_dir}" >/dev/null 2>&1 || [ -e "${sdlc_dir}/docs/${SDLC_FOLDER}/workflow.md/workflow.md" ]; then
+  fail "deploy-workflow.sh copied into a folder named workflow.md (or exited 0)"
+else
+  echo "ok: deploy refuses a workflow.md that is not a regular file"
+fi
+# Unattended, so never through a symbolic link, which could point outside the repository.
+sdlc_link="${TMP_ROOT}/sdlc-link"
+sdlc_min_docs "${sdlc_link}"
+mkdir -p "${sdlc_link}/docs/${SDLC_FOLDER}"
+echo "outside the repository" > "${TMP_ROOT}/sdlc-outside.md"
+if ln -s "${TMP_ROOT}/sdlc-outside.md" "${sdlc_link}/docs/${SDLC_FOLDER}/workflow.md" 2>/dev/null \
+  && [ -L "${sdlc_link}/docs/${SDLC_FOLDER}/workflow.md" ]; then
+  if bash "${SDLC_DEPLOY}" "${sdlc_link}" >/dev/null 2>&1 || ! grep -qxF "outside the repository" "${TMP_ROOT}/sdlc-outside.md"; then
+    fail "deploy-workflow.sh wrote through a symbolic link at workflow.md (or exited 0)"
+  else
+    echo "ok: deploy refuses to write through a symlinked workflow.md"
+  fi
+  # The folder itself may be the link: nothing is created behind it either.
+  sdlc_linkdir="${TMP_ROOT}/sdlc-linkdir"
+  sdlc_min_docs "${sdlc_linkdir}"
+  mkdir -p "${TMP_ROOT}/sdlc-outside-dir"
+  ln -s "${TMP_ROOT}/sdlc-outside-dir" "${sdlc_linkdir}/docs/${SDLC_FOLDER}"
+  if bash "${SDLC_DEPLOY}" "${sdlc_linkdir}" >/dev/null 2>&1 \
+    || [ -e "${TMP_ROOT}/sdlc-outside-dir/workflow.md" ] || [ -e "${TMP_ROOT}/sdlc-outside-dir/config.md" ]; then
+    fail "deploy-workflow.sh wrote through a symbolic link at docs/${SDLC_FOLDER} (or exited 0)"
+  else
+    echo "ok: deploy refuses to write through a symlinked docs/${SDLC_FOLDER}/"
+  fi
+  # Nor does it read through one: templates in the repository that are links
+  # are not the plugin's own source, so the installed templates are deployed.
+  sdlc_ownlink="${TMP_ROOT}/sdlc-ownlink"
+  sdlc_min_docs "${sdlc_ownlink}"
+  mkdir -p "${sdlc_ownlink}/plugins/${SDLC_FOLDER}/templates/${SDLC_FOLDER}"
+  ln -s "${TMP_ROOT}/sdlc-outside.md" "${sdlc_ownlink}/plugins/${SDLC_FOLDER}/templates/${SDLC_FOLDER}/workflow.md"
+  echo "# Unreleased config" > "${sdlc_ownlink}/plugins/${SDLC_FOLDER}/templates/${SDLC_FOLDER}/config.md"
+  bash "${SDLC_DEPLOY}" "${sdlc_ownlink}" >/dev/null 2>&1
+  if cmp -s "${SDLC_TMPL}/workflow.md" "${sdlc_ownlink}/docs/${SDLC_FOLDER}/workflow.md"; then
+    echo "ok: deploy does not copy from a symlinked template in the repository"
+  else
+    fail "deploy-workflow.sh deployed a symlinked template from the repository's plugins/ folder"
+  fi
+else
+  echo "symbolic links not available here — symlink tests skipped (CI runs them)."
+fi
+# In the plugin's own source repository the tree's templates win over the
+# installed copy, so a session start does not undo an unreleased template edit.
+sdlc_own="${TMP_ROOT}/sdlc-own"
+sdlc_min_docs "${sdlc_own}"
+mkdir -p "${sdlc_own}/plugins/${SDLC_FOLDER}/templates/${SDLC_FOLDER}"
+echo "# Unreleased workflow" > "${sdlc_own}/plugins/${SDLC_FOLDER}/templates/${SDLC_FOLDER}/workflow.md"
+echo "# Unreleased config" > "${sdlc_own}/plugins/${SDLC_FOLDER}/templates/${SDLC_FOLDER}/config.md"
+bash "${SDLC_DEPLOY}" "${sdlc_own}" >/dev/null || fail "deploy-workflow.sh exited non-zero in the plugin's own repository"
+if grep -qxF "# Unreleased workflow" "${sdlc_own}/docs/${SDLC_FOLDER}/workflow.md" 2>/dev/null \
+  && [ -z "$(bash "${SDLC_DEPLOY}" "${sdlc_own}")" ]; then
+  echo "ok: in the plugin's own repository the tree's templates are deployed"
+else
+  fail "deploy-workflow.sh deployed the installed templates over the tree's own in the plugin's repository"
+fi
+if cmp -s "${SDLC_TMPL}/workflow.md" "${DOCS_DIR}/${SDLC_FOLDER}/workflow.md" && [ -f "${DOCS_DIR}/${SDLC_FOLDER}/config.md" ]; then
+  echo "ok: this repository's workflow.md matches the template and it has a config.md"
+else
+  fail "docs/${SDLC_FOLDER}/workflow.md must match the plugin template byte-for-byte, next to a config.md"
+fi
+
 # --- 5. This repo's docs/ carries the templates/docs scaffold ----------------
 # Per CLAUDE.md: every *.template.md matches byte-for-byte; folder README.md
 # prose matches, but docs/ indexes may ADD record index lines; the only extra
@@ -352,6 +553,7 @@ done < <(template_files "${TEMPLATES_DIR}")
 while IFS= read -r rel; do
   if [ ! -f "${TEMPLATES_DIR}/${rel}" ]; then
     case "${rel}" in
+      "${SDLC_FOLDER}/workflow.md"|"${SDLC_FOLDER}/config.md") : ;; # the sdlc plugin's files (4d)
       */*/*) fail "unexpected nested file under docs/ (records are single files): docs/${rel}" ;;
       */[A-Z]*-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-*.md) : ;; # dated record file — expected
       *)
@@ -607,18 +809,23 @@ fi
 # CLAUDE.md requires it to stay a thin pointer. The budget is a ratchet against
 # creep — if a change genuinely needs more room, raise it deliberately here.
 note "injected context word budget"
-CONTEXT_WORD_BUDGET=200
-if [ -f "${CONTEXT_FILE}" ]; then
-  # wc -w is the same command CLAUDE.md documents for the manual check.
-  context_words="$(( $(wc -w < "${CONTEXT_FILE}") ))"
-  if [ "${context_words}" -le "${CONTEXT_WORD_BUDGET}" ]; then
-    echo "ok: context/docs-structure.md is ${context_words} words (budget ${CONTEXT_WORD_BUDGET})"
-  else
-    fail "context/docs-structure.md is ${context_words} words, over the ${CONTEXT_WORD_BUDGET}-word budget — it is injected into every session of every consuming repo; trim it or move detail into the folder READMEs"
+check_word_budget() { # $1 = context file, $2 = budget in words, $3 = where detail goes instead
+  local file="$1" budget="$2" words label
+  label="${file#"${REPO_ROOT}/plugins/"}"
+  if [ ! -f "${file}" ]; then
+    fail "injected context file is missing (was it moved without updating checks.sh?): ${file}"
+    return
   fi
-else
-  fail "injected context file is missing (was it moved without updating checks.sh?): ${CONTEXT_FILE}"
-fi
+  # wc -w is the same command CLAUDE.md documents for the manual check.
+  words="$(( $(wc -w < "${file}") ))"
+  if [ "${words}" -le "${budget}" ]; then
+    echo "ok: ${label} is ${words} words (budget ${budget})"
+  else
+    fail "${label} is ${words} words, over the ${budget}-word budget — it is injected into every session of every consuming repo; trim it or move detail into $3"
+  fi
+}
+check_word_budget "${CONTEXT_FILE}" 200 "the folder READMEs"
+check_word_budget "${SDLC_CONTEXT_FILE}" 80 "the workflow.md template"
 
 # --- 7. Every plugin has an up-to-date root visual map -----------------------
 # Per CLAUDE.md: each plugin under plugins/ has <name>.md at the repository root

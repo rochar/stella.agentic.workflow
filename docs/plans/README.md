@@ -38,4 +38,4 @@ characters.
 
 ## Index
 
-- PLAN-20260930-add-dev-workflow-plugin — in-progress — Dev-workflow plugin skeleton with its dependencies
+- PLAN-20260930-add-dev-workflow-plugin — in-progress — SDLC plugin with a track-based dev workflow deployed to docs/

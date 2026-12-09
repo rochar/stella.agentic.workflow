@@ -1,8 +1,8 @@
 # stella.agentic.workflow.sdlc
 
 A Claude Code plugin that defines the software development lifecycle (SDLC) for AI agents:
-one workflow — spec → plan → build → review → commit — and the set of plugins every
-repository needs to follow it.
+one track-based workflow, from spec to close-out, that each repository adapts in a file of its
+own, and the set of plugins the workflow is built on.
 
 Plugin name (kebab-case, as required by Claude Code): `stella-agentic-workflow-sdlc`.
 
@@ -10,9 +10,56 @@ Visual overview: [stella-agentic-workflow-sdlc.md](../../stella-agentic-workflow
 
 ## What it does
 
-This version is a skeleton. It ships a manifest and nothing else: no hooks, no injected
-context, no skills. Its one job today is to make sure the tools the lifecycle is built on are
-installed together.
+Every session in a repository that uses the plugin is told, in about 70 words, to read the
+repository's workflow before changing code and to propose a track. The workflow itself is two
+files the plugin deploys to `docs/stella-agentic-workflow-sdlc/`:
+
+| File | Owner | What it holds |
+| --- | --- | --- |
+| `workflow.md` | The plugin. Rewritten at session start whenever it differs from the plugin's copy, unless a newer plugin version wrote it. | The workflow, with a Mermaid diagram |
+| `config.md` | The repository. Created once, never overwritten. | Test commands, how to follow CI, extra Large-track triggers, any override. It wins where the two disagree. |
+
+### The workflow
+
+| Track | When | Chain |
+| --- | --- | --- |
+| **Small** | Bug fix, tweak, or a change in one area with no design choice | Implement → affected tests → `/code-review` → fix → commit |
+| **Feature** (default) | New behaviour inside the existing architecture | `/feature-dev:feature-dev` → plan saved with `docs-plan` → implement → `/simplify` → `/code-review` → fix → build and all tests → commit |
+| **Large** | Acceptance criteria need agreeing first, multi-session work, or work that touches an ADR | `docs-spec` and the user's approval, then the Feature chain |
+
+`workflow.md` also covers: proposing the track and when to skip that; continuing a plan that
+already exists; moving work up a track when it outgrows its own; four changes to how
+`feature-dev` runs (read the ADRs first, don't re-ask what the spec settles, save the design as
+a plan before coding, `/simplify` and `/code-review` in place of its Quality Review phase);
+close-out after CI; and the docs rules every track follows. The template is
+[`templates/stella-agentic-workflow-sdlc/workflow.md`](templates/stella-agentic-workflow-sdlc/workflow.md).
+
+### Deployment
+
+The `SessionStart` hook ([`hooks-handlers/session-start.sh`](hooks-handlers/session-start.sh))
+prints [`context/dev-workflow.md`](context/dev-workflow.md) and runs
+[`scripts/deploy-workflow.sh`](scripts/deploy-workflow.sh):
+
+- **Only where the docs framework is set up** (`docs/README.md` and the `adrs`, `specs` and `plans` READMEs exist). Elsewhere the hook prints one line pointing at
+  `/stella-agentic-workflow-docs:docs-init` and creates nothing, so a repository that merely
+  has the plugin enabled gets no stray `docs/` folder.
+- **Quiet when up to date.** It reports only files it created or rewrote. Line endings are
+  ignored in the comparison.
+- **A hand edit of `workflow.md` is undone** at the next session start, with a note. Put the
+  change in `config.md`.
+- **Never through a symbolic link.** A `workflow.md` that is a link, or whose folder is one,
+  is not written, and a `config.md` that is one is left as it is: a link checked out with a
+  repository could point anywhere.
+- **A failed deploy is said in the session.** The pointer is kept and one `NOTE:` line
+  follows it, since the files it names may be missing or outdated.
+- **In this plugin's own repository** (one that holds
+  `plugins/stella-agentic-workflow-sdlc/templates/`), the working tree's templates are
+  deployed instead of the installed copy, so a session start does not undo a template edit
+  that is not released yet. Templates there that are symbolic links are not read.
+
+Run the script by hand with `bash scripts/deploy-workflow.sh <repo>`.
+
+## Required plugins
 
 | Required plugin | Marketplace | Lifecycle stage it serves |
 | --- | --- | --- |
@@ -21,10 +68,7 @@ installed together.
 | `commit-commands` | `claude-plugins-official` | Ship: commit, push, and open a pull request |
 | `claude-md-management` | `claude-plugins-official` | Maintain: audit and revise `CLAUDE.md` |
 
-The workflow itself (stages, gates, and which tool drives each) comes in later versions; see
-`docs/plans/PLAN-20260930-add-dev-workflow-plugin.md` in this repository.
-
-## How the requirement is enforced
+`/simplify` and `/code-review` are built into Claude Code and need no plugin.
 
 The four plugins are declared as `dependencies`, in both
 [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json) and this plugin's entry in the
@@ -67,5 +111,6 @@ visible there and an install leaves no uncommitted change:
 }
 ```
 
-See the [repository README](../../README.md#quickstart) for the marketplace entry and for
-bootstrapping `docs/`.
+Then bootstrap `docs/` with `/stella-agentic-workflow-docs:docs-init` (see the
+[repository README](../../README.md#quickstart)), start a new session so the two workflow
+files are created, fill in `config.md`, and commit them.

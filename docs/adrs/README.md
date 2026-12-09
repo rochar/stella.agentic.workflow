@@ -40,3 +40,4 @@ characters.
 - ADR-20261003-dated-record-ids — accepted — Records are named by creation date; the full file stem is the id
 - ADR-20261003-plugin-visual-maps — accepted — Each plugin has a root Mermaid map, updated with every plugin change
 - ADR-20261127-managed-claude-md-block — accepted — The plugin owns a marked block in consuming repos' CLAUDE.md
+- ADR-20261209-dev-workflow-plugin — accepted — Dev workflow is its own plugin; repos adapt it in a config.md they own

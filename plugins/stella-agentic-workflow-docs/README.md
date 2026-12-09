@@ -79,7 +79,9 @@ organisation): [stella-agentic-workflow-docs.md](../../stella-agentic-workflow-d
    or a sequence-numbered record to its date-based name), adopts decisions, plans, and
    lessons kept elsewhere as records, and fixes index lines — moving
    content, never dropping it, and never inventing what no evidence supports. Stray
-   documentation that is not a record is left alone. It never commits. The script alone
+   documentation that is not a record is left alone, and a `docs/stella-agentic-workflow-*/`
+   folder is not reported at all: it belongs to the marketplace plugin of that name (the sdlc
+   plugin's `workflow.md` and `config.md`). It never commits. The script alone
    exits non-zero when `docs/` does not conform, so it can also gate CI — the repository's
    [`actions/docs-doctor`](../../actions/docs-doctor/action.yml) composite action does that
    without installing or copying anything (see the [repository README](../../README.md#check-docs-in-ci)).

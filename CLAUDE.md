@@ -27,9 +27,11 @@ Stop and ask only when you can't continue without me, or before anything destruc
   - `stella-agentic-workflow-docs` — the `docs/` structure: hooks, injected context, the
     `templates/docs/` scaffold, and the `docs-init`, `docs-doctor`, `docs-gc`, `docs-spec`,
     `docs-plan` skills.
-  - `stella-agentic-workflow-sdlc` — the development lifecycle for AI agents. A skeleton for
-    now: only a manifest whose `dependencies` require the docs plugin and, from
-    `claude-plugins-official`, `commit-commands`, `claude-md-management`, and `feature-dev`.
+  - `stella-agentic-workflow-sdlc` — the development lifecycle for AI agents: a track-based
+    workflow (Small, Feature, Large) that a `SessionStart` hook deploys to
+    `docs/stella-agentic-workflow-sdlc/` in consuming repos. Its `dependencies` require the
+    docs plugin and, from `claude-plugins-official`, `commit-commands`,
+    `claude-md-management`, and `feature-dev`.
 - `docs/` — this repo's own instance of that structure.
 - `actions/<name>/action.yml` — GitHub Actions for consuming repos' CI (e.g. `docs-doctor`
   runs `doctor-docs.sh`); this repo's own CI uses them too.
@@ -54,11 +56,18 @@ Stop and ask only when you can't continue without me, or before anything destruc
 - `templates/claude-md-block.md` is the managed block in every consuming repo's `CLAUDE.md`,
   also loaded in every session: keep it as short. This repo's `CLAUDE.md` carries it too
   (`doctor-docs.sh` checks it).
+- The sdlc plugin's `workflow.md` is plugin-owned and rewritten at session start; `config.md`
+  is repo-owned and never overwritten. Edit `templates/stella-agentic-workflow-sdlc/`, not a
+  deployed copy, and copy `workflow.md` to this repo's `docs/stella-agentic-workflow-sdlc/`
+  in the same change (byte-for-byte). What differs per repository goes in `config.md`.
+  The template's first line carries the plugin version (`workflow v<version>`): bump it with
+  `plugin.json` on every workflow change, since an older install never overwrites a newer copy.
+  `context/dev-workflow.md` is injected into every session: at most 80 words.
 
 ## Tests
 
 `bash scripts/checks.sh` runs every check (JSON validity, shellcheck, bootstrap idempotency,
-hook behaviour, doctor, scaffold diff, context word budget, plugin visual maps, plugin dependencies). CI runs it on pushes to `main` and
+hook behaviour, workflow deploy, doctor, scaffold diff, context word budgets, plugin visual maps, plugin dependencies). CI runs it on pushes to `main` and
 on pull requests.
 
 <!-- stella-agentic-workflow-docs:begin -->

@@ -1,8 +1,8 @@
 {
   "name": "stella-agentic-workflow-sdlc",
   "displayName": "stella.agentic.workflow.sdlc",
-  "description": "The software development lifecycle for AI agents: one spec → plan → build → review → commit workflow, and the plugins every repository needs to follow it.",
-  "version": "0.1.0",
+  "description": "The software development lifecycle for AI agents: a track-based workflow (Small, Feature, Large) from spec to close-out, configurable per repository, and the plugins it is built on.",
+  "version": "0.2.0",
   "author": {
     "name": "Ricardo Rocha",
     "email": "rochar@gmail.com"
