@@ -20,6 +20,21 @@ No skills yet.
   when work outgrows its track; four changes to how `feature-dev` runs; tests before the
   commit; close-out after CI; and the docs rules every track follows. What differs per
   repository (extra Large triggers, test commands, CI) lives in `config.md`.
+  - Added on 2026-12-10, after going through a second workflow plugin's features one by one:
+    - the review level follows the track (`/code-review medium`, `high`, `xhigh`);
+    - the Large track opens with three questions that challenge the idea, and runs
+      `/security-review` after the commit and before the push;
+    - `config.md` → Tests is one row per suite, triggered by file globs;
+    - close-out names two events that always leave a learning;
+    - a comment rule (why, not what);
+    - the deploy offers to fill in a new `config.md` and to link the workflow from the root
+      `README.md`, and reports template sections a repo's `config.md` lacks;
+    - a generated page, `stella-agentic-workflow-sdlc.html`, built by
+      `scripts/build-workflow-html.sh` and checked for freshness by `checks.sh`.
+  - Considered and left out: a repo-owned `workflow.md`, a separate user guide, plan review
+    by agents, a reviewer rubric, a test-strategy reviewer, review loops with a findings
+    ledger, a custom orchestrator in place of `feature-dev`, a commit-message hook, an ADR
+    skill, generated indexes, a subagent output contract, and a doctor for this plugin.
   - Dropped: the first draft's linear flow with a separate "Review plan" step and
     Blocker / Major / Minor severities. `feature-dev`'s own approval and `/code-review`
     cover them.

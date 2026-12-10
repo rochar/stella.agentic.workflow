@@ -14,12 +14,13 @@ Kinds of work that always take the Large track here, on top of the general ones 
 
 ## Tests
 
-The commands behind "the affected tests" and "all tests". With no rows, use the commands in
-`CLAUDE.md`.
+One row per suite. "The affected tests" are the rows whose globs match a changed file; "all
+tests" are every row. Run a row's commands in the order given, from its folder; each must
+exit non-zero on failure. With no rows, use the commands in `CLAUDE.md`.
 
-| Suite | Command | Covers |
-| --- | --- | --- |
-| Repository checks | `bash scripts/checks.sh` | Everything: there is one suite, so "affected" and "all" are the same run |
+| Suite | Triggered by (globs) | Run from | Commands (in order) |
+| --- | --- | --- | --- |
+| Repository checks | `**` | `.` | `bash scripts/checks.sh` |
 
 ## Close-out
 

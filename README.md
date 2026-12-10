@@ -125,9 +125,10 @@ non-zero on findings.
 | Plugin | What it does | Details |
 | --- | --- | --- |
 | `stella-agentic-workflow-docs` | The `docs/` structure, its session hooks, and the `docs-*` commands | [README](plugins/stella-agentic-workflow-docs/README.md) · [visual map](stella-agentic-workflow-docs.md) |
-| `stella-agentic-workflow-sdlc` | The development workflow: Small, Feature and Large tracks, deployed to `docs/` and configured per repository; installs the docs plugin, `feature-dev`, `commit-commands`, and `claude-md-management` with it | [README](plugins/stella-agentic-workflow-sdlc/README.md) · [visual map](stella-agentic-workflow-sdlc.md) |
+| `stella-agentic-workflow-sdlc` | The development workflow: Small, Feature and Large tracks, deployed to `docs/` and configured per repository; installs the docs plugin, `feature-dev`, `commit-commands`, and `claude-md-management` with it | [README](plugins/stella-agentic-workflow-sdlc/README.md) · [visual map](stella-agentic-workflow-sdlc.md) · [how it works (HTML)](stella-agentic-workflow-sdlc.html) |
 
 ## Contributing
 
 To change the framework itself, start with [CLAUDE.md](CLAUDE.md). This repository's own
-[docs/](docs/README.md) is a live instance of the structure it ships.
+[docs/](docs/README.md) is a live instance of the structure it ships. Code changes here follow the
+[development workflow](docs/stella-agentic-workflow-sdlc/workflow.md) the sdlc plugin deploys.

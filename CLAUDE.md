@@ -37,6 +37,9 @@ Stop and ask only when you can't continue without me, or before anything destruc
   runs `doctor-docs.sh`); this repo's own CI uses them too.
 - `<plugin-name>.md` (root) — one visual map per plugin: Mermaid diagrams of its artifacts,
   session/context flow, and the files it manages; linked from the README's Plugins table.
+- `stella-agentic-workflow-sdlc.html` (root) — a generated page showing how the workflow works
+  and what reaches a session's context; `scripts/build-workflow-html.sh` builds it from the
+  plugins' files.
 
 ## Conventions
 
@@ -48,11 +51,19 @@ Stop and ask only when you can't continue without me, or before anything destruc
 - Any change to a plugin's artifacts (manifest, hooks, skills, agents, commands, scripts,
   context, templates) updates its root `<plugin-name>.md` map in the same change. A new plugin
   ships its map, a row in the README's Plugins table, and its `marketplace.json` entry.
+- Bump a plugin's `version` in its `plugin.json` in every change to that plugin: installs
+  are cached by version, so an unbumped change never reaches consuming repos.
+- Scripts run on Linux in CI and in Git Bash locally, so write portable bash and awk. Under
+  `set -o pipefail`, avoid filters that stop reading early (`head`, awk's `exit`): they
+  kill the writer on Linux only.
 - A plugin's `dependencies` are listed identically in its `plugin.json` and its
   `marketplace.json` entry, and every other marketplace they name is in
   `allowCrossMarketplaceDependenciesOn` (otherwise the install silently skips them).
 - `context/docs-structure.md` is injected into every session of every consuming repo: keep it a
   thin pointer. Record conventions belong in the folder `README.md`s.
+- `stella-agentic-workflow-sdlc.html` is generated: never edit it. After any change to either
+  plugin's hooks, handlers, injected context, skills, manifest or sdlc templates, run
+  `bash scripts/build-workflow-html.sh` and commit the result (`checks.sh` fails otherwise).
 - `templates/claude-md-block.md` is the managed block in every consuming repo's `CLAUDE.md`,
   also loaded in every session: keep it as short. This repo's `CLAUDE.md` carries it too
   (`doctor-docs.sh` checks it).
@@ -67,8 +78,12 @@ Stop and ask only when you can't continue without me, or before anything destruc
 ## Tests
 
 `bash scripts/checks.sh` runs every check (JSON validity, shellcheck, bootstrap idempotency,
-hook behaviour, workflow deploy, doctor, scaffold diff, context word budgets, plugin visual maps, plugin dependencies). CI runs it on pushes to `main` and
-on pull requests.
+hook behaviour, workflow deploy, doctor, scaffold diff, context word budgets, plugin visual
+maps, generated workflow page, plugin dependencies). CI runs it on pushes to `main` and on
+pull requests.
+
+It needs `jq` and `shellcheck`. Without `jq`, the JSON, stop-hook, plan-mode and dependency
+checks fail (15 of them): that is a missing tool, not a regression.
 
 <!-- stella-agentic-workflow-docs:begin -->
 <!-- Managed by the stella-agentic-workflow-docs plugin (docs-init adds it, docs-doctor refreshes it); edits inside this block are overwritten. -->

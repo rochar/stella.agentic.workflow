@@ -8,6 +8,19 @@ approaches rejected (with reasons).
 design choice that shapes only one feature or change is not an ADR: it belongs in that plan's
 `## Approach`, with the alternatives rejected. Most plans need no new ADR.
 
+**Does it qualify?** The decision must be hard to reverse, bind work beyond the plan that made
+it, and fit one of these categories:
+
+- **Boundaries** — module, service, or ownership boundaries, and layering rules.
+- **Contract** — public APIs, file or message formats, and protocols others depend on.
+- **Data** — the data model, storage, consistency, or migration policy.
+- **Cross-cutting** — a pattern every part must follow (auth, error handling, logging, naming).
+- **Platform** — adopting or retiring a technology, framework, runtime, or hosting model.
+- **Rejection** — an approach ruled out for good, recorded so it is not proposed again.
+
+If none fits, it is not an ADR: put it in the plan's `## Approach`, a memory, or a rule in
+`CLAUDE.md`.
+
 **Naming:** each ADR is one file `ADR-YYYYMMDD-slug.md` — its creation date (equal to its
 `date:`, never changed afterwards) and a kebab-case noun-phrase slug, at most 4 words (e.g.
 `ADR-20261003-use-postgres.md`). Dates, not sequence numbers, so parallel branches never claim

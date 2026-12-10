@@ -13,11 +13,16 @@ _None._
 
 ## Tests
 
-The commands behind "the affected tests" and "all tests". With no rows, use the commands in
-`CLAUDE.md`.
+One row per suite. "The affected tests" are the rows whose globs match a changed file; "all
+tests" are every row. Run a row's commands in the order given, from its folder; each must
+exit non-zero on failure. With no rows, use the commands in `CLAUDE.md`.
 
-| Suite | Command | Covers |
-| --- | --- | --- |
+| Suite | Triggered by (globs) | Run from | Commands (in order) |
+| --- | --- | --- | --- |
+<!-- Example rows:
+| Backend | `**/*.cs`, `**/*.csproj` | `.` | `dotnet build` → `dotnet test` |
+| Frontend | `src/frontend/**` | `src/frontend` | `npm run lint` → `npm test` → `npm run build` |
+-->
 
 ## Close-out
 

@@ -347,8 +347,8 @@ bash "${PLUGIN_DIR}/scripts/init-docs.sh" "${sdlc_repo}" >/dev/null
 sdlc_dest="${sdlc_repo}/docs/${SDLC_FOLDER}"
 hook_out="$(run_sdlc_hook "${sdlc_repo}")" || fail "sdlc hook exited non-zero in a bootstrapped repo"
 case "${hook_out}" in
-  *"${sdlc_probe}"*"created docs/${SDLC_FOLDER}/workflow.md"*"created docs/${SDLC_FOLDER}/config.md"*)
-    echo "ok: sdlc hook injects the pointer and reports both created files" ;;
+  *"${sdlc_probe}"*"created docs/${SDLC_FOLDER}/workflow.md"*"created docs/${SDLC_FOLDER}/config.md"*"Tests as one row per suite"*"from the root README.md"*)
+    echo "ok: sdlc hook injects the pointer and reports both created files, with the README link offer" ;;
   *) fail "sdlc hook did not print its context and the two created files: ${hook_out}" ;;
 esac
 if cmp -s "${SDLC_TMPL}/workflow.md" "${sdlc_dest}/workflow.md" && cmp -s "${SDLC_TMPL}/config.md" "${sdlc_dest}/config.md"; then
@@ -411,6 +411,26 @@ if [ -n "${sdlc_version}" ] && head -n 1 "${SDLC_TMPL}/workflow.md" | grep -qF "
   echo "ok: the workflow.md template is stamped with the plugin version (${sdlc_version})"
 else
   fail "the first line of the workflow.md template must carry \"workflow v${sdlc_version}.\" — the version in the sdlc plugin.json"
+fi
+# config.md is never rewritten, so a template section it lacks is named in every
+# session until it is there; an emptied section that kept its heading is not.
+sdlc_cfg="${TMP_ROOT}/sdlc-cfg"
+sdlc_min_docs "${sdlc_cfg}"
+bash "${SDLC_DEPLOY}" "${sdlc_cfg}" >/dev/null
+sed -i.bak '/^## Close-out$/,/^## Overrides$/{/^## Overrides$/!d;}' "${sdlc_cfg}/docs/${SDLC_FOLDER}/config.md" \
+  && rm "${sdlc_cfg}/docs/${SDLC_FOLDER}/config.md.bak"
+cp "${sdlc_cfg}/docs/${SDLC_FOLDER}/config.md" "${TMP_ROOT}/sdlc-cfg.orig"
+deploy_out="$(bash "${SDLC_DEPLOY}" "${sdlc_cfg}")" || fail "deploy-workflow.sh exited non-zero on a config.md lacking a section"
+if [[ "${deploy_out}" == *"lacks section(s)"*": Close-out."* ]] && cmp -s "${sdlc_cfg}/docs/${SDLC_FOLDER}/config.md" "${TMP_ROOT}/sdlc-cfg.orig"; then
+  echo "ok: a template section missing from config.md is named, and config.md is not touched"
+else
+  fail "deploy did not name the missing Close-out section, or it changed config.md: ${deploy_out}"
+fi
+printf '\n## Close-out\n' >> "${sdlc_cfg}/docs/${SDLC_FOLDER}/config.md"
+if deploy_out="$(bash "${SDLC_DEPLOY}" "${sdlc_cfg}")" && [ -z "${deploy_out}" ]; then
+  echo "ok: a section kept as a bare heading counts as present"
+else
+  fail "deploy reported a config.md section whose heading is there: ${deploy_out}"
 fi
 # The docs doctor leaves the folder alone: it belongs to the sdlc plugin.
 case "$(bash "${PLUGIN_DIR}/scripts/doctor-docs.sh" "${sdlc_repo}")" in
@@ -856,6 +876,36 @@ for pdir in "${REPO_ROOT}"/plugins/*/; do
     echo "ok: ${name}.md exists, is linked, and covers the plugin's artifacts"
   fi
 done
+
+# --- 7b. The generated workflow page is up to date ---------------------------
+# stella-agentic-workflow-sdlc.html is built from the plugins' own files, so a
+# plugin change that is not followed by a rebuild shows up here.
+note "generated workflow page"
+if page="$(bash "${REPO_ROOT}/scripts/build-workflow-html.sh" --stdout)"; then
+  if [ -f "${REPO_ROOT}/${SDLC_FOLDER}.html" ] \
+    && [ "${page}" = "$(tr -d '\r' < "${REPO_ROOT}/${SDLC_FOLDER}.html")" ]; then
+    echo "ok: ${SDLC_FOLDER}.html matches the plugin files"
+  else
+    fail "${SDLC_FOLDER}.html is out of date — run: bash scripts/build-workflow-html.sh"
+  fi
+  # Every hook command in both hooks.json files must appear on the page.
+  expected_hooks="$(cat "${PLUGIN_DIR}/hooks/hooks.json" "${SDLC_DIR}/hooks/hooks.json" | grep -c '"command"[[:space:]]*:')"
+  shown_hooks="$(printf '%s\n' "${page}" | grep -c '<details class="hook">')"
+  if [ "${expected_hooks}" -eq "${shown_hooks}" ] && [ "${shown_hooks}" -gt 0 ]; then
+    echo "ok: the page shows all ${shown_hooks} hooks"
+  else
+    fail "the page shows ${shown_hooks} hooks, hooks.json registers ${expected_hooks} — fix the parsing in build-workflow-html.sh"
+  fi
+  # Matched in the shell: piped into grep -q, a page larger than a pipe buffer
+  # fails the pipeline under pipefail when grep leaves at the first match.
+  if [[ "${page}" == *'<div class="lane">'* ]]; then
+    echo "ok: the page draws the track chains from workflow.md"
+  else
+    fail "the page has no track lanes — the section 2 bullets of workflow.md no longer parse"
+  fi
+else
+  fail "build-workflow-html.sh exited non-zero"
+fi
 
 # --- 8. Plugin dependencies are installable ----------------------------------
 # A dependency on another marketplace installs only if marketplace.json lists

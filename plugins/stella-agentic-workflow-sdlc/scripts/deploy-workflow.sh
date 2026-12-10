@@ -3,6 +3,7 @@
 #   docs/stella-agentic-workflow-sdlc/workflow.md  plugin-owned, rewritten when it differs
 #                                                  (never over a newer plugin version's copy)
 #   docs/stella-agentic-workflow-sdlc/config.md    repo-owned, created once, never overwritten
+#                                                  (a template section it lacks is reported)
 # Idempotent, and prints only what it changed (nothing when up to date), so the
 # SessionStart hook can pass its output straight into the session context.
 # Usage: deploy-workflow.sh [target-repo-dir]
@@ -101,7 +102,22 @@ fi
 # Anything already at that path, a dangling link included, is the repository's.
 if [ ! -e "${DEST_DIR}/config.md" ] && [ ! -L "${DEST_DIR}/config.md" ]; then
   cp "${SRC_DIR}/config.md" "${DEST_DIR}/config.md" || exit 1
-  echo "stella-agentic-workflow-sdlc: created docs/${FOLDER}/config.md — offer to fill in its Tests and Close-out sections for this repository, then commit it."
+  echo "stella-agentic-workflow-sdlc: created docs/${FOLDER}/config.md — offer to fill it in for this repository: Tests as one row per suite (file globs, folder, commands) from CLAUDE.md and the project files, Close-out from the CI workflow files, shown to the user before saving. Also offer to link docs/${FOLDER}/workflow.md from the root README.md if it is not linked there. Then commit."
+elif [ -f "${DEST_DIR}/config.md" ]; then
+  # config.md is never rewritten, so a section a plugin update added to the
+  # template would stay silently absent: name it until the repository has it.
+  # Only the headings are compared — a section emptied on purpose still counts.
+  # Its headings are read once, in full: piped into grep -q, a long config.md
+  # would have its writer killed (SIGPIPE) when grep leaves at the first match,
+  # and under pipefail a heading that is there would read as missing.
+  missing=""
+  have="$(tr -d '\r' < "${DEST_DIR}/config.md" | grep '^## ')"
+  while IFS= read -r heading; do
+    grep -qxF -- "${heading}" <<< "${have}" || missing="${missing}${missing:+, }${heading#\#\# }"
+  done < <(tr -d '\r' < "${SRC_DIR}/config.md" | grep '^## ')
+  if [ -n "${missing}" ]; then
+    echo "stella-agentic-workflow-sdlc: docs/${FOLDER}/config.md lacks section(s) the plugin's template has: ${missing}. Offer to add them from ${SRC_DIR}/config.md, keeping what the file already says."
+  fi
 fi
 
 exit 0

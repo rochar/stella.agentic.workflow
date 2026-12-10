@@ -1,4 +1,11 @@
 {
+  "enabledPlugins": {
+    "stella-agentic-workflow-docs@stella-agentic": true,
+    "stella-agentic-workflow-sdlc@stella-agentic": true,
+    "commit-commands@claude-plugins-official": true,
+    "claude-md-management@claude-plugins-official": true,
+    "feature-dev@claude-plugins-official": true
+  },
   "extraKnownMarketplaces": {
     "stella-agentic": {
       "source": {
@@ -6,12 +13,5 @@
         "repo": "rochar/stella.agentic.workflow"
       }
     }
-  },
-  "enabledPlugins": {
-    "stella-agentic-workflow-docs@stella-agentic": true,
-    "stella-agentic-workflow-sdlc@stella-agentic": true,
-    "commit-commands@claude-plugins-official": true,
-    "claude-md-management@claude-plugins-official": true,
-    "feature-dev@claude-plugins-official": true
   }
 }

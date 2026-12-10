@@ -31,28 +31,32 @@ flowchart TD
     R["Request that changes code"] --> T{"Propose a track,<br/>user confirms"}
     T -- Small --> SI["Implement directly"]
     T -- Feature --> FD
-    T -- Large --> SP["docs-spec: draft the spec,<br/>user approves it"]
+    T -- Large --> CH["Challenge the idea:<br/>needed? alternatives?<br/>smallest version?"]
+    CH --> SP["docs-spec: draft the spec,<br/>user approves it"]
     SP --> FD["/feature-dev:feature-dev<br/>read ADRs, design,<br/>user approves the design"]
     FD --> PL["docs-plan: save the plan"]
     PL --> IM["Implement, ticking plan steps"]
     IM --> SM["/simplify"]
     SI --> TS["Run the affected tests"]
-    TS --> CR["/code-review"]
+    TS --> CR["/code-review<br/>medium, high, xhigh by track"]
     SM --> CR
     CR --> FX["Fix the findings"]
     FX --> TA["Tests: affected (Small),<br/>build + all (Feature, Large)"]
     TA --> CM["Commit code and docs together"]
     CM --> CO["Close-out: CI green,<br/>plan done, spec implemented"]
+    CM -. Large .-> SR["/security-review<br/>before the push"]
+    SR --> CO
     SI -. "needs a design choice" .-> FD
     IM -. "meets a Large trigger" .-> SP
 ```
 
 | Step | Driven by | From |
 | --- | --- | --- |
-| Spec (Large only) | `docs-spec` | `stella-agentic-workflow-docs` |
+| Challenge, then spec (Large only) | three questions to the user, then `docs-spec` | `stella-agentic-workflow-docs` |
 | Design and build | `/feature-dev:feature-dev` | `feature-dev` |
 | Plan record | `docs-plan` | `stella-agentic-workflow-docs` |
-| Cleanup, review | `/simplify`, `/code-review` | built into Claude Code |
+| Cleanup, review | `/simplify`, then `/code-review` at `medium` (Small), `high` (Feature), `xhigh` (Large) | built into Claude Code |
+| Security review | `/security-review` on the Large track, after the commit and before the push | built into Claude Code |
 | Commit | `/commit-commands:commit`, `commit-push-pr` | `commit-commands` |
 | Tests, CI | the commands in `config.md` | the repository |
 
@@ -73,8 +77,11 @@ flowchart TD
     W -- same --> W3["nothing"]
     W -- "symbolic link, a folder,<br/>or inside a linked folder" --> W5["not written: deploy fails"]
     D --> G{"config.md"}
-    G -- missing --> G1["create from the template, report"]
+    G -- missing --> G1["create from the template, report,<br/>offer to fill it in from the repo<br/>and to link workflow.md from README.md"]
     G -- "exists (a link included)" --> G2["never touched"]
+    G2 --> G3{"lacks a section<br/>the template has?"}
+    G3 -- yes --> G4["name it, offer to add it"]
+    G3 -- no --> G5["nothing"]
     D -- "fails" --> F["pointer kept (exit 0)<br/>+ NOTE: could not deploy"]
 ```
 
@@ -141,6 +148,14 @@ flowchart TD
     X -- yes --> E["plugin does not load:<br/>'Dependency … is not installed / is disabled'<br/>in claude plugin list"]
     X -- no --> OK["session has all five plugins"]
 ```
+
+## A page for people
+
+[`stella-agentic-workflow-sdlc.html`](stella-agentic-workflow-sdlc.html) shows the same things
+as one page to open in a browser: a session step by step, the exact text in context with
+word counts, every hook, the track chains, and the repository settings. It is generated from
+the plugins' files by `scripts/build-workflow-html.sh`; GitHub shows its source, so open the
+file from a clone.
 
 ## Keeping this map current
 
